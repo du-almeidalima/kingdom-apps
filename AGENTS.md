@@ -62,13 +62,6 @@ Add or update tests for behavior changes. Do not weaken, skip, or delete a faili
 - `npx nx build ministry-maps` is a **production** build (default configuration).
 - The `angular-cli` MCP server works only for docs/best-practices/examples tools. `list_projects` fails (schema error) because this Nx workspace has no `angular.json` — use Nx MCP/tooling for workspace queries instead, and omit `workspacePath` args.
 
-<!-- CODEGRAPH_START -->
-
-## CodeGraph
-
-When `.codegraph/` exists, query `codegraph_explore` (or `codegraph explore "<query>"`) before `grep`/`read`. When `.codegraph/` is absent, use standard file tools.
-<!-- CODEGRAPH_END -->
-
 ## Agent skills
 
 ### Issue tracker

@@ -1,10 +1,5 @@
 {
   "mcpServers": {
-    "codegraph": {
-      "type": "stdio",
-      "command": "codegraph",
-      "args": ["serve", "--mcp"]
-    },
     "angular-cli": {
       "type": "stdio",
       "command": "npx",

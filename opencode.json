@@ -6,11 +6,6 @@
       "command": ["npx", "nx", "mcp"],
       "enabled": true
     },
-    "codegraph": {
-      "type": "local",
-      "command": ["codegraph", "serve", "--mcp"],
-      "enabled": true
-    },
     "angular-cli": {
       "type": "local",
       "command": ["npx", "-y", "@angular/cli", "mcp"],

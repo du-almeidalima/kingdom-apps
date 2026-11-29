@@ -35,27 +35,6 @@ Install Chromium once before running E2E tests:
 npx playwright install chromium
 ```
 
-## CodeGraph (optional)
-
-CodeGraph provides a machine-local semantic index for navigating the codebase. Install and initialize
-it once from the repository root:
-
-```bash
-npm install --global @colbymchenry/codegraph
-codegraph init
-codegraph status
-```
-
-Use it during development to locate symbols and understand code paths:
-
-```bash
-codegraph explore "where is Firebase authentication configured?"
-```
-
-Run `codegraph status` before use and `codegraph sync` when the index is stale, such as after pulling
-substantial code changes. The index and its runtime files are local development artifacts and must not
-be committed.
-
 ## Local development
 
 Start the Angular dev server and the Auth, Firestore, and Functions emulators together:
