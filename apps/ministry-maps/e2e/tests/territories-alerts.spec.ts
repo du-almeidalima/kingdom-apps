@@ -35,7 +35,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(),
-          notes: 'A casa estava vazia.',
         }),
       ],
     });
@@ -73,7 +72,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
           visitOutcome: VisitOutcomeEnum.ASKED_TO_NOT_VISIT_AGAIN,
           isResolved: false,
           date: tenMonthsAgo,
-          notes: 'Não quer visitas.',
         }),
       ],
     });
@@ -125,7 +123,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(),
-          notes: 'Se mudou.',
         }),
       ],
     });
@@ -224,7 +221,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(),
-          notes: 'A casa estava vazia, confirmado.',
         }),
       ],
     });
@@ -264,12 +260,14 @@ test.describe('Territories page — alerts (WP-16)', () => {
       const rh = stored?.['recentHistory'] as Array<Record<string, unknown>>;
       const movedEntry = rh.find((h) => h['visitOutcome'] === VisitOutcomeEnum.MOVED);
       expect(movedEntry?.['isResolved']).toBe(true);
+      expect(movedEntry).not.toHaveProperty('notes');
     }).toPass();
     await expect(async () => {
       const sub = await db.getSubcollectionDocs(db.collections.territories, moved.id, db.historySubcollection);
       const movedDoc = sub.find((h) => h['visitOutcome'] === VisitOutcomeEnum.MOVED) as
         Record<string, unknown> | undefined;
       expect(movedDoc?.['isResolved']).toBe(true);
+      expect(movedDoc).not.toHaveProperty('notes');
     }).toPass();
   });
 
@@ -289,13 +287,11 @@ test.describe('Territories page — alerts (WP-16)', () => {
           visitOutcome: VisitOutcomeEnum.SPOKE,
           isRevisit: true,
           date: new Date(),
-          notes: 'Aceitou revisita.',
         }),
         seed.factories.buildVisitHistory({
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(Date.now() - 86_400_000),
-          notes: 'Se mudou.',
         }),
       ],
     });
@@ -326,15 +322,15 @@ test.describe('Territories page — alerts (WP-16)', () => {
       const stored = await db.getDoc(db.collections.territories, both.id);
       const recentHistory = stored?.['recentHistory'] as Array<Record<string, unknown>>;
       expect(recentHistory).toHaveLength(2);
-      const revisitEntry = recentHistory.find((h) => h['notes'] === 'Aceitou revisita.');
+      const revisitEntry = recentHistory.find((h) => h['id'] === both.history[0].id);
       expect(revisitEntry?.['isRevisit']).toBe(false);
-      const movedEntry = recentHistory.find((h) => h['notes'] === 'Se mudou.');
+      const movedEntry = recentHistory.find((h) => h['id'] === both.history[1].id);
       expect(movedEntry?.['isResolved']).toBe(false);
     }).toPass();
     // The subcollection keeps both docs; only the revisit doc was rewritten (isRevisit cleared).
     const subDocs = await db.getSubcollectionDocs(db.collections.territories, both.id, db.historySubcollection);
     expect(subDocs).toHaveLength(2);
-    const revisitDoc = subDocs.find((h) => h['notes'] === 'Aceitou revisita.') as Record<string, unknown> | undefined;
+    const revisitDoc = subDocs.find((h) => h['id'] === both.history[0].id);
     expect(revisitDoc?.['isRevisit']).toBe(false);
   });
 
@@ -351,7 +347,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
           visitOutcome: VisitOutcomeEnum.ASKED_TO_NOT_VISIT_AGAIN,
           isResolved: false,
           date: tenMonthsAgo,
-          notes: 'Não quer visitas.',
         }),
       ],
     });

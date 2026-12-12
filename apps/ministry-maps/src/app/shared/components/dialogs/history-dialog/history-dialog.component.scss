@@ -36,12 +36,6 @@
     width: 2rem;
   }
 
-  &__note {
-    @extend .t-caption;
-    flex: 1;
-    word-break: break-word;
-  }
-
   &__footer {
     display: flex;
     justify-content: space-between;

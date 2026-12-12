@@ -90,7 +90,6 @@ test.describe('Territories statistics (WP-20 + WP-21)', () => {
             visitOutcome: VisitOutcomeEnum.MOVED,
             isResolved: false,
             date: new Date(),
-            notes: 'Morador se mudou.',
           }),
         ],
       });
@@ -130,7 +129,6 @@ test.describe('Territories statistics (WP-20 + WP-21)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(now - 60 * 86_400_000),
-          notes: 'Morador se mudou há dois meses.',
         }),
       );
 

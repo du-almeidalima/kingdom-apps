@@ -48,7 +48,6 @@ test.describe('Territories page — sort/filter dialog (WP-14)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(),
-          notes: 'A casa estava vazia.',
         }),
       ],
     });

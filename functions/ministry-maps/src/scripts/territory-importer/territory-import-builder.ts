@@ -58,7 +58,6 @@ export const buildTerritoryImportPlan = (
     if (row.lastVisit && lastVisitTimestamp && row.visitOutcome !== undefined) {
       history = {
         id: row.lastVisit.getTime().toString(),
-        notes: '',
         isRevisit: row.isRevisit,
         date: lastVisitTimestamp,
         visitOutcome: row.visitOutcome,

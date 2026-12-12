@@ -18,9 +18,7 @@ import {
 import { IconRadioComponent } from '../../../../shared/components/visit-outcome-option/icon-radio.component';
 import { VisitOutcomeToIconPipe } from '../../../../shared/pipes/visit-outcome-to-icon/visit-outcome-to-icon.pipe';
 
-export type WorkItemCompleteDialogData = Required<
-  Pick<TerritoryVisitHistory, 'visitOutcome' | 'isRevisit' | 'notes' | 'name'>
->;
+export type WorkItemCompleteDialogData = Required<Pick<TerritoryVisitHistory, 'visitOutcome' | 'isRevisit' | 'name'>>;
 
 type WorkItemCompleteForm = ControlsOf<WorkItemCompleteDialogData>;
 
@@ -81,22 +79,6 @@ type WorkItemCompleteForm = ControlsOf<WorkItemCompleteDialogData>;
             <span class="form-control-error" data-testid="work-complete-name-error">Por favor, coloque o seu nome</span>
           }
         </lib-form-field>
-
-        <!-- Notes -->
-        <h3 class="my-4 t-headline4">Notas</h3>
-        <lib-form-field>
-          <label lib-label for="congregation-icon">Conte como foi o contato:</label>
-          <textarea
-            lib-input
-            id="congregation-address"
-            rows="4"
-            type="text"
-            formControlName="notes"
-            class="resize-y"
-            style="font-size: 1.4rem"
-          >
-          </textarea>
-        </lib-form-field>
       </form>
       <lib-dialog-footer class="sticky bottom-0 left-0 right-0">
         <div class="flex justify-end gap-4">
@@ -151,7 +133,6 @@ export class WorkItemCompleteDialogComponent implements OnInit {
     this.form = fb.group<WorkItemCompleteForm>({
       visitOutcome: fb.control(VisitOutcomeEnum.SPOKE, { validators: [Validators.required] }),
       isRevisit: fb.control(false),
-      notes: fb.control(''),
       name: fb.control(''),
     });
 

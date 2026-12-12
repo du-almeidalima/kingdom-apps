@@ -16,7 +16,6 @@ export const mockMoveVisit: TerritoryVisitHistory = {
   date: new Date(),
   visitOutcome: VisitOutcomeEnum.MOVED,
   isRevisit: false,
-  notes: 'MOVED TEST',
 };
 
 export const mockRevisit: TerritoryVisitHistory = {
@@ -24,7 +23,6 @@ export const mockRevisit: TerritoryVisitHistory = {
   date: new Date(),
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: true,
-  notes: 'REVISIT',
 };
 
 export const mockNotAnswered: TerritoryVisitHistory = {
@@ -32,7 +30,6 @@ export const mockNotAnswered: TerritoryVisitHistory = {
   date: new Date(),
   visitOutcome: VisitOutcomeEnum.NOT_ANSWERED,
   isRevisit: false,
-  notes: 'NOT_ANSWERED',
 };
 
 export const mockNotVisitAgain: TerritoryVisitHistory = {
@@ -40,7 +37,6 @@ export const mockNotVisitAgain: TerritoryVisitHistory = {
   date: new Date(),
   visitOutcome: VisitOutcomeEnum.ASKED_TO_NOT_VISIT_AGAIN,
   isRevisit: false,
-  notes: 'ASKED_TO_NOT_VISIT_AGAIN',
 };
 
 // PLEASE DO NOT MODIFY THOSE, AS THEY'RE BEING USED IN OTHER TESTS
@@ -133,7 +129,6 @@ describe('TerritoryStatisticsBO', () => {
       date: new Date('2025-06-01T00:00:00-03:00'),
       visitOutcome: VisitOutcomeEnum.SPOKE,
       isRevisit: true,
-      notes: 'Last month visit',
     };
 
     const lastMonthVisit: TerritoryVisitHistory = {
@@ -141,7 +136,6 @@ describe('TerritoryStatisticsBO', () => {
       date: new Date('2025-05-15'),
       visitOutcome: VisitOutcomeEnum.SPOKE,
       isRevisit: true,
-      notes: 'Last month visit',
     };
 
     const twoMonthsNonVisit: TerritoryVisitHistory = {
@@ -149,7 +143,6 @@ describe('TerritoryStatisticsBO', () => {
       date: new Date('2025-04-15'),
       visitOutcome: VisitOutcomeEnum.NOT_ANSWERED,
       isRevisit: false,
-      notes: 'Two months ago non answered',
     };
 
     const threeMonthsVisit: TerritoryVisitHistory = {
@@ -157,7 +150,6 @@ describe('TerritoryStatisticsBO', () => {
       date: new Date('2025-03-15'),
       visitOutcome: VisitOutcomeEnum.SPOKE,
       isRevisit: true,
-      notes: 'Three months ago revisit',
     };
 
     const sixMonthsVisit: TerritoryVisitHistory = {
@@ -165,7 +157,6 @@ describe('TerritoryStatisticsBO', () => {
       date: new Date('2025-01-15'),
       visitOutcome: VisitOutcomeEnum.SPOKE,
       isRevisit: true,
-      notes: 'Two months ago revisit',
     };
 
     const oneYearVisit: TerritoryVisitHistory = {
@@ -173,7 +164,6 @@ describe('TerritoryStatisticsBO', () => {
       date: new Date('2024-06-15'),
       visitOutcome: VisitOutcomeEnum.REVISIT,
       isRevisit: true,
-      notes: 'Two months ago revisit',
     };
 
     const territoryOneHistory = [lastMonthVisit, threeMonthsVisit, oneYearVisit];

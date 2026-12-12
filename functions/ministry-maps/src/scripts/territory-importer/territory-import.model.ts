@@ -64,7 +64,6 @@ export type ValidatedTerritoryImportRow = {
 
 export type TerritoryHistoryFirestoreDoc = {
   id: string;
-  notes: string;
   isRevisit: boolean;
   date: Timestamp;
   visitOutcome: VisitOutcomeEnum;

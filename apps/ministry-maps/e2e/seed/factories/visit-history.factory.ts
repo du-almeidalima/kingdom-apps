@@ -19,7 +19,6 @@ let defaultDateSequence = 0;
 export function buildVisitHistory(over: Partial<TerritoryVisitHistory> = {}): TerritoryVisitHistory {
   return {
     id: `visit-${randomUUID()}`,
-    notes: 'Morador atendeu e demonstrou interesse.',
     isRevisit: false,
     isResolved: true,
     name: 'Maria',

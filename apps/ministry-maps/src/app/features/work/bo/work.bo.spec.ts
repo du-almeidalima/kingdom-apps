@@ -18,7 +18,6 @@ const historyEntry = (id: string, daysAgo: number): TerritoryVisitHistory => ({
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: false,
   date: new Date(2024, 0, 1 + daysAgo),
-  notes: `visit ${id}`,
 });
 
 const designationTerritory = (partial: Partial<DesignationTerritory> = {}): DesignationTerritory => ({

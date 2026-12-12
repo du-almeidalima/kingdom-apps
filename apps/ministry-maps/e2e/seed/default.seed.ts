@@ -93,14 +93,12 @@ export function buildDefaultSeed(): SeedDefinition {
       positionIndex: 0,
       history: [
         buildVisitHistory({
-          notes: 'Casal recebeu bem, agendar revisita.',
           date: new Date('2024-03-10T14:30:00.000Z'),
           visitOutcome: VisitOutcomeEnum.REVISIT,
           isRevisit: true,
           name: 'Roberto',
         }),
         buildVisitHistory({
-          notes: 'Primeiro contato, demonstraram interesse.',
           date: new Date('2024-02-20T09:15:00.000Z'),
           visitOutcome: VisitOutcomeEnum.SPOKE,
           name: 'Roberto',
@@ -116,7 +114,6 @@ export function buildDefaultSeed(): SeedDefinition {
       positionIndex: 1,
       history: [
         buildVisitHistory({
-          notes: 'Não atendeu, tentar em outro horário.',
           date: new Date('2024-03-05T18:00:00.000Z'),
           visitOutcome: VisitOutcomeEnum.NOT_ANSWERED,
           isResolved: false,
@@ -135,7 +132,6 @@ export function buildDefaultSeed(): SeedDefinition {
       bibleInstructor: DEFAULT_SEED_IDS.publisherUsers[0],
       history: [
         buildVisitHistory({
-          notes: 'Estudo bíblico em andamento.',
           date: new Date('2024-03-12T20:00:00.000Z'),
           visitOutcome: VisitOutcomeEnum.SPOKE,
           isRevisit: true,

@@ -273,13 +273,13 @@ describe('territory-importer', () => {
         isImported: true,
       });
       expect(plan[0].history).toMatchObject({
-        notes: '',
         isRevisit: false,
         visitOutcome: VisitOutcomeEnum.MOVED,
         congregationId: 'CONG-1',
         territoryId: 'TERR-1',
         name: 'Carlos',
       });
+      expect(plan[0].history).not.toHaveProperty('notes');
       expect(plan[0].territory.recentHistory).toEqual([plan[0].history]);
 
       expect(plan[1].territory).toMatchObject({

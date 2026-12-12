@@ -10,7 +10,7 @@ import { VisitOutcomeEnum } from '../../src/models/enums/visit-outcome';
 /**
  * J-02 — Publisher completes a territory; an Elder verifies history, badge and statistics.
  *
- * Composes UC-WORK-01/07/11/13 + UC-TERR-26/28/29 + UC-STAT-01/02/04/10/11/12.
+ * Composes UC-WORK-01/07/11/31 + UC-TERR-26/28/29 + UC-STAT-01/02/04/10/11/12.
  * The feedback loop that justifies the whole write-back path: work done in the
  * field becomes visible to the congregation's leadership.
  *
@@ -45,10 +45,7 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
         congregationId: seed.ids.congregation,
         city: 'São Paulo',
         address: 'Rua do Feedback, 77 - Bela Vista',
-        note: 'Casa com portão azul.', // REQUIRED on the snapshot too — the work write-back
-        // (work-page.component.ts L79) overwrites the territory doc with the
-        // designation territory fields, so an empty snapshot note would clobber
-        // the seeded note and hide the badge (UC-TERR-27).
+        note: territory.note,
         history: [], // REQUIRED (UC-WORK-04)
       }),
     ],
@@ -64,12 +61,11 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
   await expect(workPage.loading).toBeHidden();
   await expect(workPage.itemByAddress('Rua do Feedback, 77 - Bela Vista')).toBeVisible();
 
-  // UC-WORK-07/11/13: checkbox → dialog → Morador contatado → revisit → name → notes.
+  // UC-WORK-07/11: checkbox → dialog → Morador contatado → revisit → name.
   await workPage.itemByAddress('Rua do Feedback, 77 - Bela Vista').getByTestId('work-item-checkbox').click();
   await expect(dialog.dialog).toBeVisible();
   await dialog.revisitCheckbox.check();
   await dialog.nameInput.fill('Ana');
-  await dialog.notesTextarea.fill('Voltarei na próxima semana.');
   await dialog.submit();
 
   // Row moves under Concluídos.
@@ -90,11 +86,12 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
   expect(historyDocs[0]['visitOutcome']).toBe(VisitOutcomeEnum.SPOKE);
   expect(historyDocs[0]['isRevisit']).toBe(true);
   expect(historyDocs[0]['name']).toBe('Ana');
-  expect(historyDocs[0]['notes']).toBe('Voltarei na próxima semana.');
+  expect(historyDocs[0]).not.toHaveProperty('notes');
   expect(historyDocs[0]['isResolved']).toBeUndefined(); // the work dialog never writes it
   // Territory parent updated.
   const tDoc = await db.getDoc(db.collections.territories, 'j02-territory');
   expect(tDoc?.['lastVisit']).toBeTruthy();
+  expect(tDoc?.['note']).toBe(territory.note);
   expect((tDoc?.['recentHistory'] as Array<Record<string, unknown>>).length).toBe(1);
   // Designation snapshot flipped to DONE.
   await expect
@@ -119,7 +116,6 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
   const historyDialog = new HistoryDialogPage(page);
   await expect(historyDialog.dialog).toBeVisible();
   await expect(historyDialog.rows).toHaveCount(1);
-  await expect(historyDialog.dialog.getByText('Voltarei na próxima semana.')).toBeVisible();
   await expect(historyDialog.dialog.getByText('Revisita')).toBeVisible();
   // Footer carries the publisher name (date format is locale-dependent; assert the name).
   await expect(historyDialog.dialog.getByText('Ana', { exact: true })).toBeVisible();

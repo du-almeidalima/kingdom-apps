@@ -31,7 +31,6 @@ describe('TerritoryCsvExporterBO', () => {
 
   const visit = (id: string, days: number, visitOutcome: VisitOutcomeEnum): TerritoryVisitHistory => ({
     id,
-    notes: '',
     isRevisit: false,
     date: daysAgo(days),
     visitOutcome,

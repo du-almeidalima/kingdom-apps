@@ -7,7 +7,6 @@ export class WorkItemCompleteDialogPage {
   readonly nameError: Locator;
   readonly revisitCheckbox: Locator;
   readonly nameInput: Locator;
-  readonly notesTextarea: Locator;
 
   constructor(public readonly page: Page) {
     this.dialog = page.getByTestId('work-complete-dialog');
@@ -16,7 +15,6 @@ export class WorkItemCompleteDialogPage {
     this.nameError = page.getByTestId('work-complete-name-error');
     this.revisitCheckbox = page.locator('#revisit-checkbox');
     this.nameInput = page.locator('#publisher-name');
-    this.notesTextarea = page.locator('#congregation-address');
   }
 
   async selectOutcome(label: string): Promise<void> {

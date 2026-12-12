@@ -69,7 +69,6 @@ const mockVisit1: TerritoryVisitHistory = {
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: false,
   date: mockDateBuilder(7),
-  notes: 'This is a test note about Visit 1, it went well, showed Mat 24:14',
 };
 
 const mockVisit2: TerritoryVisitHistory = {
@@ -77,7 +76,6 @@ const mockVisit2: TerritoryVisitHistory = {
   visitOutcome: VisitOutcomeEnum.NOT_ANSWERED,
   isRevisit: false,
   date: mockDateBuilder(7),
-  notes: `Couldn't find this time, will try tomorrow`,
 };
 
 const mockVisit3: TerritoryVisitHistory = {
@@ -85,7 +83,6 @@ const mockVisit3: TerritoryVisitHistory = {
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: true,
   date: mockDateBuilder(14),
-  notes: 'Great conversation about hope for the future, left a magazine',
 };
 
 const mockVisit4: TerritoryVisitHistory = {
@@ -93,7 +90,6 @@ const mockVisit4: TerritoryVisitHistory = {
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: false,
   date: mockDateBuilder(21),
-  notes: 'Not interested at this time, was polite but declined literature',
 };
 
 export const mockTerritory1: Territory = {

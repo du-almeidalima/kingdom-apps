@@ -14,7 +14,6 @@ describe('StatisticsTerritoriesPageComponent', () => {
     date: new Date(),
     visitOutcome: VisitOutcomeEnum.MOVED,
     isRevisit: false,
-    notes: 'MOVED TEST',
   };
 
   const mockRevisit: TerritoryVisitHistory = {
@@ -22,7 +21,6 @@ describe('StatisticsTerritoriesPageComponent', () => {
     date: new Date(),
     visitOutcome: VisitOutcomeEnum.SPOKE,
     isRevisit: true,
-    notes: 'REVISIT',
   };
 
   const mockMovedTerritory = territoryMockBuilder({ recentHistory: [mockMoveVisit], history: [mockMoveVisit] });

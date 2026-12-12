@@ -77,7 +77,6 @@ describe('WorkPageComponent', () => {
           visitOutcome: VisitOutcomeEnum.SPOKE,
           isRevisit: false,
           date: new Date(),
-          notes: 'Visita realizada',
         },
       ],
     };

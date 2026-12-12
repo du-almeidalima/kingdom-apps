@@ -20,9 +20,6 @@ import { DatePipe, SlicePipe } from '@angular/common';
               [icon]="history.visitOutcome | visitOutcomeToIcon"
               [fillColor]="iconColor"
             ></lib-icon>
-            <p class="work-item-history__note">
-              {{ history.notes ? history.notes : 'Sem observações' }}
-            </p>
           </div>
           <div class="work-item-history__footer">
             @if (history.isRevisit) {

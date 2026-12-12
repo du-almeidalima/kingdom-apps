@@ -33,7 +33,7 @@ An active cycle grouping all designations created by a congregation before the s
 _Avoid_: Batch, campaign
 
 **Visit** (_Visita_):
-A recorded contact attempt at a territory, capturing the date, outcome, and notes.
+A recorded contact attempt at a territory, with a date, outcome, revisit flag, and optional publisher name. The shared _Observação_ describes the territory, not an individual visit.
 _Avoid_: Call, log entry, check-in
 
 **Revisit** (_Revisita_):

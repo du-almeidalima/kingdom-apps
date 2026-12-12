@@ -64,8 +64,6 @@ Domain-level because the same four outcomes appear in the territory history and 
 | `Aceitou revisita`                    | `isRevisit` checkbox (`#revisit-checkbox`)                                                                         |
 | `Seu Nome` (+ red `*` when required)  | `name` input (`#publisher-name`)                                                                                   |
 | `Por favor, coloque o seu nome`       | validation message shown when `isRevisit` is ticked and `name` is empty                                            |
-| `Notas`                               | section heading                                                                                                    |
-| `Conte como foi o contato:`           | `notes` textarea label (textarea id is `congregation-address` — a copy/paste artifact, still usable as a selector) |
 | `Concluir`                            | submit button (create)                                                                                             |
 | `Atualizar`                           | submit button (edit)                                                                                               |
 | `Cancelar`                            | closes without saving                                                                                              |
@@ -103,8 +101,7 @@ Used in the manage dialog, the CSV export and the list item's accessible text.
 - Accents matter: `Ninguém`, `Ancião`, `Estatísticas`, `Congregação`. Never normalise them.
 - Some labels are duplicated across screens (`Designar Territórios` is both a card title and a link) —
   scope the query to a container or use `getByRole('link', …)`.
-- Ids that exist and are stable enough to use today: `#profile-link`, `#revisit-checkbox`,
-  `#publisher-name`, `#congregation-address` (the notes textarea).
+- Ids that exist and are stable enough to use today: `#profile-link`, `#revisit-checkbox`, `#publisher-name`.
 
 ---
 

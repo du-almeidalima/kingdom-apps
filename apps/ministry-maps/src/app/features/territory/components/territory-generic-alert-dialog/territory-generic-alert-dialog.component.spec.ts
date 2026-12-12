@@ -70,7 +70,6 @@ describe('TerritoryGenericAlertDialogComponent', () => {
     const mockHistory = [
       {
         id: '1',
-        notes: 'Test Note',
         isRevisit: true,
         date: new Date(),
         visitOutcome: VisitOutcomeEnum.SPOKE,

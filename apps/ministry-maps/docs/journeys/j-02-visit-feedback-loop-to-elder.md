@@ -4,7 +4,7 @@
   becomes visible to the congregation's leadership.
 - **Identities:** `anonymous` (publisher holding the link) → `ELDER` (⚙ HARNESS-EXTENSION — see below).
 - **Suggested spec file:** `e2e/tests/journey-visit-feedback.spec.ts`.
-- **Composes:** UC-WORK-01, UC-WORK-07, UC-WORK-11, UC-WORK-13, UC-TERR-26, UC-TERR-28, UC-STAT-01,
+- **Composes:** UC-WORK-01, UC-WORK-07, UC-WORK-11, UC-WORK-31, UC-TERR-26, UC-TERR-28, UC-STAT-01,
   UC-STAT-04, UC-STAT-10, UC-STAT-11.
 
 ## Seed
@@ -31,10 +31,7 @@ const designation = seed.factories.buildDesignation({
       congregationId: seed.ids.congregation,
       city: 'São Paulo',
       address: 'Rua do Feedback, 77 - Bela Vista',
-      note: 'Casa com portão azul.', // REQUIRED on the snapshot too — the work write-back
-      // (work-page.component.ts handleTerritoryUpdated) overwrites the territory doc
-      // with the designation territory fields, so an empty snapshot note would clobber
-      // the seeded note and hide the Revisita badge after completion (UC-TERR-27).
+      note: territory.note, // the shared territory Observação, not a visit field
       history: [], // REQUIRED — the factory default omits it and crashes the page (UC-WORK-04)
     }),
   ],
@@ -57,13 +54,12 @@ identically for `ADMIN` and `ELDER` on the paths used (both reach `/territories`
 3. Tick the row's checkbox → dialog `Concluir Visita` opens with `Morador contatado` pre-selected.
 4. Tick `Aceitou revisita` (`#revisit-checkbox`) — the `Seu Nome` label gains its red `*` — fill
    `Seu Nome` (`#publisher-name`) with `Ana` (UC-WORK-11).
-5. Fill the `Notas` textarea (`#congregation-address`) with `Voltarei na próxima semana.` (UC-WORK-13).
+5. The form has no visit notes field (UC-WORK-31).
 6. Click `Concluir`. The row moves under `Concluídos`.
 
 ⟶ **HAND-OFF (Firestore, wrap in `expect.poll`/`toPass`):**
 `db.getSubcollectionDocs(db.collections.territories, 'j02-territory', db.historySubcollection)` has exactly
-**1** doc with `{ visitOutcome: 0, isRevisit: true, name: 'Ana', notes: 'Voltarei na próxima semana.' }`
-(and no `isResolved` key — the work dialog never writes it);
+**1** doc with `{ visitOutcome: 0, isRevisit: true, name: 'Ana' }` and neither a `notes` nor an `isResolved` key;
 `db.getDoc(db.collections.territories, 'j02-territory')` has `lastVisit` ≈ now (fresh `Timestamp`) and
 `recentHistory` containing that same entry; `db.getDoc(db.collections.designations, 'j02-designation')
 .territories[0].status === 'DONE'`.
@@ -76,8 +72,7 @@ identically for `ADMIN` and `ELDER` on the paths used (both reach `/territories`
    (`title="Essa pessoa foi marcada como revisita recentemente"` — UC-TERR-26; `hasRecentRevisit` only
    looks at the `isRevisit` boolean).
 9. Open the row's menu → `Histórico` (always visible, UC-TERR-29) → dialog `Histórico de Visitas`
-   (UC-TERR-28): exactly one row showing the `Morador contatado` outcome icon, the notes text
-   `Voltarei na próxima semana.`, a `Revisita` badge, and the footer line `Ana, <today's date>`.
+   (UC-TERR-28): exactly one row showing the `Morador contatado` outcome, a `Revisita` badge, `Ana`, and today's date.
    Close with `Fechar`.
 
 ⟶ **HAND-OFF (Firestore):** re-assert via `db.getDoc(db.collections.territories, 'j02-territory')
@@ -113,7 +108,7 @@ source of the dynamic counts (UC-STAT-12), and it holds exactly one doc, written
 
 ## Sources
 
-- `docs/features/work-designations.md` (UC-WORK-01/07/11/13)
+- `docs/features/work-designations.md` (UC-WORK-01/07/11/31)
 - `docs/features/territories-management.md` (UC-TERR-26/27/28/29/35)
 - `docs/features/territories-statistics.md` (UC-STAT-01/02/04/10/11/12)
 - `docs/domain/data-model.md` (§4.1, §4.6)

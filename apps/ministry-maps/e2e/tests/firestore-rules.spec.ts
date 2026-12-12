@@ -158,14 +158,14 @@ test.describe('Firestore Security Rules', () => {
 
     // Anonymous create history subcollection document -> 200 allowed
     const createStatus = await createDocAs(`territories/${territoryId}/history/anon-history-entry`, {
+      id: 'anon-history-entry',
       visitOutcome: 0,
-      notes: 'Visita realizada por publicador anônimo',
     });
     expect(createStatus).toBe(200);
 
     const historyDocs = await db.getSubcollectionDocs(db.collections.territories, territoryId, db.historySubcollection);
-    const created = historyDocs.find((h) => h['notes'] === 'Visita realizada por publicador anônimo');
-    expect(created).toBeDefined();
+    const created = historyDocs.find((h) => h['id'] === 'anon-history-entry');
+    expect(created?.['visitOutcome']).toBe(0);
 
     // Seed an existing history entry for update/delete attempts
     await db.firestore
@@ -175,12 +175,11 @@ test.describe('Firestore Security Rules', () => {
       .doc('fixed-history-entry')
       .set({
         visitOutcome: 0,
-        notes: 'Original history note',
       });
 
     // Anonymous update history doc (edit visit) -> 200 allowed
     const updateStatus = await updateDocAs(`territories/${territoryId}/history/fixed-history-entry`, {
-      notes: 'Updated note by anonymous publisher',
+      visitOutcome: 1,
     });
     expect(updateStatus).toBe(200);
 
@@ -190,7 +189,7 @@ test.describe('Firestore Security Rules', () => {
       .collection(db.historySubcollection)
       .doc('fixed-history-entry')
       .get();
-    expect(fixedDoc.data()?.['notes']).toBe('Updated note by anonymous publisher');
+    expect(fixedDoc.data()?.['visitOutcome']).toBe(1);
 
     // Anonymous delete history doc (undo visit) -> 200 allowed
     const deleteStatus = await deleteDocAs(`territories/${territoryId}/history/fixed-history-entry`);

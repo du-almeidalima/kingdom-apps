@@ -308,7 +308,7 @@ test.describe('Work designation — completing visits', () => {
     }).toPass();
   });
 
-  test('UC-WORK-13 — Notes persisted verbatim', async ({ page, seed, db }) => {
+  test('UC-WORK-31 — A visit is recorded without notes in history and both snapshots', async ({ page, seed, db }) => {
     const { territory, designation, designationId, territoryId } = seedActiveDesignation(seed);
     await seed.write({ territories: [territory], designations: [designation] });
 
@@ -317,7 +317,9 @@ test.describe('Work designation — completing visits', () => {
     await workPage.goto(designationId);
 
     await workPage.itemByAddress('Rua das Flores, 123').getByTestId('work-item-checkbox').click();
-    await dialog.notesTextarea.fill('Conversamos sobre a Bíblia, ficou interessado.');
+    await expect(dialog.dialog).toBeVisible();
+    await expect(dialog.dialog.locator('textarea')).toHaveCount(0);
+    await dialog.nameInput.fill('Ana');
     await dialog.submit();
 
     await expect(async () => {
@@ -326,39 +328,27 @@ test.describe('Work designation — completing visits', () => {
         territoryId,
         db.historySubcollection,
       );
-      expect(historyDocs.length).toBe(1);
-      expect(historyDocs[0]['notes']).toBe('Conversamos sobre a Bíblia, ficou interessado.');
-    }).toPass();
-  });
-
-  test('UC-WORK-14 — Empty notes persists empty string', async ({ page, seed, db }) => {
-    const { territory, designation, designationId, territoryId } = seedActiveDesignation(seed);
-    await seed.write({ territories: [territory], designations: [designation] });
-
-    const workPage = new WorkPage(page);
-    const dialog = new WorkItemCompleteDialogPage(page);
-    await workPage.goto(designationId);
-
-    await workPage.itemByAddress('Rua das Flores, 123').getByTestId('work-item-checkbox').click();
-    // Leave notes empty
-    await dialog.submit();
-
-    await expect(async () => {
-      const historyDocs = await db.getSubcollectionDocs(
-        db.collections.territories,
-        territoryId,
-        db.historySubcollection,
-      );
-      expect(historyDocs.length).toBe(1);
-      expect(historyDocs[0]['notes']).toBe('');
+      const storedTerritory = await db.getDoc(db.collections.territories, territoryId);
+      const storedDesignation = await db.getDoc(db.collections.designations, designationId);
+      const embedded = storedDesignation?.['territories'][0];
+      for (const entries of [historyDocs, storedTerritory?.['recentHistory'], embedded?.history]) {
+        expect(entries).toHaveLength(1);
+        expect(entries[0]).toMatchObject({
+          id: historyDocs[0]['id'],
+          visitOutcome: VisitOutcomeEnum.SPOKE,
+          name: 'Ana',
+        });
+        expect(entries[0]).not.toHaveProperty('notes');
+      }
     }).toPass();
 
-    // Check history dialog on completed row shows 'Sem observações'
     const historyDialogPage = new HistoryDialogPage(page);
     const doneRow = workPage.completedList.filter({ hasText: 'Rua das Flores, 123' });
     await doneRow.getByTestId('work-item-history').click();
     await expect(historyDialogPage.dialog).toBeVisible();
-    await expect(historyDialogPage.dialog.getByText('Sem observações')).toBeVisible();
+    await expect(historyDialogPage.rows).toHaveCount(1);
+    await expect(historyDialogPage.rows).toContainText('Ana');
+    await expect(historyDialogPage.rows).not.toContainText('Sem observações');
     await historyDialogPage.close();
   });
 });
@@ -380,7 +370,6 @@ test.describe('Work designation — cancel, edit, undo', () => {
 
     // Make some changes in the dialog
     await dialog.selectOutcome('Ninguém atendeu');
-    await dialog.notesTextarea.fill('Some notes');
 
     // Cancel
     await dialog.cancel();
@@ -398,14 +387,13 @@ test.describe('Work designation — cancel, edit, undo', () => {
     expect((await db.getDoc(db.collections.territories, territoryId))?.['lastVisit']).toBeNull();
   });
 
-  test('UC-WORK-16 — Edit preserves id/date, changes notes', async ({ page, seed, db }) => {
+  test('UC-WORK-16 — Edit preserves id/date and updates the outcome without notes', async ({ page, seed, db }) => {
     const knownHistoryId = 'history-edit-test';
     const knownDate = new Date('2024-06-15T10:00:00.000Z');
 
     const historyEntry = seed.factories.buildVisitHistory({
       id: knownHistoryId,
       date: knownDate,
-      notes: 'Original notes',
       visitOutcome: VisitOutcomeEnum.SPOKE,
     });
 
@@ -450,29 +438,31 @@ test.describe('Work designation — cancel, edit, undo', () => {
     await expect(dialog.dialog.getByText('Editar Visita')).toBeVisible();
     await expect(dialog.submitButton).toHaveText('Atualizar');
 
-    // Change notes
-    await dialog.notesTextarea.clear();
-    await dialog.notesTextarea.fill('Updated notes');
+    await expect(dialog.dialog.locator('textarea')).toHaveCount(0);
+    await dialog.selectOutcome('Ninguém atendeu');
     await dialog.submit();
 
-    // Persistence: same id and date, notes changed
+    // Persistence: the same visit is updated in all three representations.
     await expect(async () => {
       const historyDocs = await db.getSubcollectionDocs(
         db.collections.territories,
         territoryId,
         db.historySubcollection,
       );
-      expect(historyDocs.length).toBe(1);
-      expect(historyDocs[0]['id']).toBe(knownHistoryId);
-      expect(historyDocs[0]['notes']).toBe('Updated notes');
-      const storedDate = historyDocs[0]['date'] as { toDate: () => Date };
-      expect(storedDate.toDate().toISOString()).toBe(knownDate.toISOString());
+      const storedTerritory = await db.getDoc(db.collections.territories, territoryId);
+      const storedDesignation = await db.getDoc(db.collections.designations, designationId);
+      const embedded = storedDesignation?.['territories'][0];
+      for (const entries of [historyDocs, storedTerritory?.['recentHistory'], embedded?.history]) {
+        expect(entries).toHaveLength(1);
+        expect(entries[0]).toMatchObject({ id: knownHistoryId, visitOutcome: VisitOutcomeEnum.NOT_ANSWERED });
+        expect(entries[0]['date'].toDate()).toEqual(knownDate);
+        expect(entries[0]).not.toHaveProperty('notes');
+      }
     }).toPass();
   });
 
   test('UC-WORK-17 — Undo via Apagar Visita', async ({ page, seed, db }) => {
     const historyEntry = seed.factories.buildVisitHistory({
-      notes: 'Visita concluída',
       visitOutcome: VisitOutcomeEnum.SPOKE,
     });
 
@@ -544,8 +534,9 @@ test.describe('Work designation — cancel, edit, undo', () => {
 test.describe('Work designation — conditional affordances', () => {
   test('UC-WORK-18 — History button present only with embedded history', async ({ page, seed, db }) => {
     const historyEntry = seed.factories.buildVisitHistory({
-      notes: 'Primeiro contato',
       visitOutcome: VisitOutcomeEnum.SPOKE,
+      name: 'Roberto',
+      isRevisit: true,
     });
 
     const t1Id = `t-nohist-${Math.random().toString(36).slice(2, 8)}`;
@@ -603,6 +594,8 @@ test.describe('Work designation — conditional affordances', () => {
     await row2.getByTestId('work-item-history').click();
     await expect(historyDialog.dialog).toBeVisible();
     await expect(historyDialog.rows).toHaveCount(1);
+    await expect(historyDialog.rows).toContainText('Roberto');
+    await expect(historyDialog.rows).toContainText('Revisita');
     await historyDialog.close();
 
     const storedDesignation = await db.getDoc(db.collections.designations, designationId);
@@ -901,7 +894,6 @@ test.describe('Work designation — completion state', () => {
     // Seed territory with 5 pre-existing visits
     const existingHistory = Array.from({ length: 5 }, (_, i) =>
       seed.factories.buildVisitHistory({
-        notes: `Pre-existing visit ${i + 1}`,
         date: new Date(Date.UTC(2024, 0, 15 - i)),
       }),
     );
@@ -994,7 +986,7 @@ test.describe('Work designation — completion state', () => {
 
     // 1. Complete the visit
     await workPage.itemByAddress('Rua Original, 100').getByTestId('work-item-checkbox').click();
-    await dialog.notesTextarea.fill('Primeira visita');
+    await dialog.nameInput.fill('Ana');
     await dialog.submit();
 
     await expect(workPage.completedHeading).toBeVisible();
@@ -1016,17 +1008,16 @@ test.describe('Work designation — completion state', () => {
     const doneRow = workPage.completedList.filter({ hasText: 'Rua Original, 100' });
     await doneRow.getByTestId('work-item-edit').click();
     await expect(dialog.dialog.getByText('Editar Visita')).toBeVisible();
-    await expect(dialog.notesTextarea).toHaveValue('Primeira visita');
-    await dialog.notesTextarea.clear();
-    await dialog.notesTextarea.fill('Visita editada');
+    await expect(dialog.nameInput).toHaveValue('Ana');
+    await dialog.selectOutcome('Ninguém atendeu');
     await dialog.submit();
 
     await expect
       .poll(async () => {
         const doc = await db.getDoc(db.collections.territories, territoryId);
-        return doc?.['recentHistory']?.[0]?.['notes'];
+        return doc?.['recentHistory']?.[0]?.['visitOutcome'];
       })
-      .toBe('Visita editada');
+      .toBe(VisitOutcomeEnum.NOT_ANSWERED);
 
     liveTerritory = await db.getDoc(db.collections.territories, territoryId);
     expect(liveTerritory?.['city']).toBe('São Paulo Zona Sul');

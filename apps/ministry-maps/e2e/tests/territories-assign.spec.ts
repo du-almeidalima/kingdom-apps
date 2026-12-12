@@ -193,7 +193,6 @@ test.describe('Assign territories — listing & selection (WP-18)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(),
-          notes: 'Vazia.',
         }),
       ],
     });
@@ -241,7 +240,6 @@ test.describe('Assign territories — listing & selection (WP-18)', () => {
           visitOutcome: VisitOutcomeEnum.ASKED_TO_NOT_VISIT_AGAIN,
           isResolved: false,
           date: tenMonthsAgo,
-          notes: 'Não voltar.',
         }),
       ],
     });
@@ -298,7 +296,6 @@ test.describe('Assign territories — listing & selection (WP-18)', () => {
           visitOutcome: VisitOutcomeEnum.MOVED,
           isResolved: false,
           date: new Date(),
-          notes: 'Vazia.',
         }),
       ],
     });
@@ -473,7 +470,6 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     // A territory with 6 visit docs → embedded history sliced to 5 from an unordered read.
     const sixVisits = Array.from({ length: 6 }, (_, i) =>
       seed.factories.buildVisitHistory({
-        notes: `Visita ${i + 1}`,
         date: new Date(Date.UTC(2024, 0, 15 - i)),
         visitOutcome: VisitOutcomeEnum.SPOKE,
       }),

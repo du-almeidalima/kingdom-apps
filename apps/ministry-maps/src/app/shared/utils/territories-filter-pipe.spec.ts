@@ -18,7 +18,6 @@ const historyEntry = (partial: Partial<TerritoryVisitHistory> = {}): TerritoryVi
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: false,
   date: new Date(2024, 0, 1),
-  notes: '',
   ...partial,
 });
 

@@ -126,7 +126,7 @@ test('on-demand seeding', async ({ seed, db }) => {
     congregationId: seed.ids.congregation,
     city: 'Campinas',
     address: 'Rua Inventada, 999',
-    history: [seed.factories.buildVisitHistory({ notes: 'Morador interessado.' })],
+    history: [seed.factories.buildVisitHistory({ isRevisit: true, name: 'Ana' })],
   });
 
   // SeedDefinition fields are all optional — pass only what you're adding.

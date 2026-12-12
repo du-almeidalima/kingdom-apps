@@ -95,7 +95,7 @@ test('J-05 — City rename cascades to territories, refreshes client state witho
 
   await workPage.itemByAddress('Rua das Acácias, 45 - Pinheiros').getByTestId('work-item-checkbox').click();
   await expect(completeDialog.dialog).toBeVisible();
-  await completeDialog.notesTextarea.fill('Visita após renomear cidade');
+  await completeDialog.nameInput.fill('Beatriz');
   await completeDialog.submit();
 
   await expect(async () => {
@@ -106,7 +106,9 @@ test('J-05 — City rename cascades to territories, refreshes client state witho
       seed.ids.territories[0],
       db.historySubcollection,
     );
-    expect(historyDocs.some((h) => h['notes'] === 'Visita após renomear cidade')).toBe(true);
+    const newVisit = historyDocs.find((h) => h['name'] === 'Beatriz');
+    expect(newVisit).toBeDefined();
+    expect(newVisit).not.toHaveProperty('notes');
   }).toPass();
 
   // ── Leg 4 — Remove `Osasco` and transfer its territory to `São Paulo Centro`

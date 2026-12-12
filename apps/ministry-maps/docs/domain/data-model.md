@@ -51,7 +51,7 @@ invitation_links/{linkId}        → congregation: DocumentReference on create, 
 | `id`              | `string`                   | ✔        | Also stored **inside** the document (the app writes `id` on create).                                |
 | `city`            | `string`                   | ✔        | Must be one of `congregation.cities` for the UI filter to show it.                                  |
 | `address`         | `string`                   | ✔        | Primary visible label on the list; search matches on it.                                            |
-| `note`            | `string`                   | ✔        | Free text. **Gates alert-badge rendering** (see §4.4).                                              |
+| `note`            | `string`                   | ✔        | Shared territory `Observação`. **Gates alert-badge rendering** (see §4.4).                          |
 | `mapsLink`        | `string?`                  | ✖        | When absent the "maps" affordance is hidden.                                                        |
 | `congregationId`  | `string`                   | ✔        | Plain id. Scoping key for every list query.                                                         |
 | `isBibleStudent`  | `boolean?`                 | ✖        | Drives the bible-student badge, statistics count and a filter toggle.                               |
@@ -68,7 +68,6 @@ invitation_links/{linkId}        → congregation: DocumentReference on create, 
 | Field            | Type                 | Required | Meaning / test relevance                                                                                                                                           |
 | ---------------- | -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id`             | `string`             | ✔        | Same id in the subcollection doc **and** in the `recentHistory` array element.                                                                                     |
-| `notes`          | `string`             | ✔        | Free text captured in the complete-visit dialog.                                                                                                                   |
 | `isRevisit`      | `boolean`            | ✔        | Counted separately in statistics.                                                                                                                                  |
 | `isResolved`     | `boolean?`           | ✖        | Used by the "not answered" / "moved" alert resolution flow.                                                                                                        |
 | `name`           | `string?`            | ✖        | Name of the publisher who did the visit; required by the dialog when `isRevisit` is ticked.                                                                        |
@@ -76,6 +75,8 @@ invitation_links/{linkId}        → congregation: DocumentReference on create, 
 | `visitOutcome`   | `VisitOutcomeEnum`   | ✔        | **Numeric** on the wire (§3.2).                                                                                                                                    |
 | `congregationId` | `string?`            | ✖        | Plain id, stamped at write time. Enables the single collection-group statistics query (§4.7). Backfill stamps legacy docs (`functions` `backfill:history-stamps`). |
 | `territoryId`    | `string?`            | ✖        | Plain id of the parent territory document, stamped at write time alongside `congregationId`.                                                                       |
+
+Visit history has no free-text `notes` field. New visit documents, entries in the territory's `recentHistory`, and entries in a designation's `territories[].history` omit the key rather than storing an empty string. Older records may still contain it; the app neither displays nor writes it, and deleting those records is a separate cleanup. `Territory.note` remains shared address information.
 
 ### 2.3 `Designation` / `DesignationTerritory` — `src/models/designation.ts`
 

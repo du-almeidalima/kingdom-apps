@@ -90,9 +90,9 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Actor:** Publisher (no auth required)
 - **Route:** `/work/:id`
 - **Preconditions (seed):** `seed.factories.buildDesignation({ id: 'd-spoke', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser, expiresAt: <future>, territories: [seed.factories.buildDesignationTerritory({ id: 'tid-1', congregationId: seed.ids.congregation, history: [] })] })`; `seed.factories.buildTerritory({ id: 'tid-1', congregationId: seed.ids.congregation, history: [] })`
-- **Steps:** 1. open `/work/d-spoke` → 2. click the row's checkbox (`handleCheck`) → 3. dialog title `Concluir Visita` opens with `Morador contatado` pre-selected (form default) → 4. leave "Aceitou revisita" unticked, "Seu Nome" empty, notes empty → 5. click `Concluir`
+- **Steps:** 1. open `/work/d-spoke` → 2. click the row's checkbox (`handleCheck`) → 3. dialog title `Concluir Visita` opens with `Morador contatado` pre-selected (form default) → 4. leave `Aceitou revisita` unticked and `Seu Nome` empty → 5. click `Concluir`
 - **Expected UI:** dialog closes; the row disappears from "Territórios" and reappears under a new `Concluídos` (`t-headline4`) heading, now showing the eraser icon instead of a checkbox
-- **Expected persistence:** `db.getSubcollectionDocs(db.collections.territories, 'tid-1', db.historySubcollection)` gains one doc with `{ visitOutcome: 0, isRevisit: false, notes: '', name: '' }`; `db.getDoc(db.collections.designations, 'd-spoke').territories[0].status === 'DONE'`; `db.getDoc(db.collections.territories, 'tid-1').lastVisit` is a fresh `Timestamp` (set client-side to `new Date()` in `handleTerritoryUpdated`, not the visit's own date field, which is set independently at the same instant)
+- **Expected persistence:** `db.getSubcollectionDocs(db.collections.territories, 'tid-1', db.historySubcollection)` gains one doc with `{ visitOutcome: 0, isRevisit: false, name: '' }` and no `notes` key; `db.getDoc(db.collections.designations, 'd-spoke').territories[0].status === 'DONE'`; `db.getDoc(db.collections.territories, 'tid-1').lastVisit` is a fresh `Timestamp`
 - **Edge cases:** the visit id is `Date.now().toString()` at click time — two visits completed within the same millisecond (unlikely in a real browser) would collide on id
 - **Priority:** P0 · **Gaps:** no `data-testid` on the checkbox, the dialog, or any radio; select radios by their pt-BR label text via `kingdom-apps-icon-radio`
 
@@ -153,29 +153,15 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Edge cases:** typing a name while `Aceitou revisita` is unticked is allowed and persists normally — the field is simply optional, not hidden
 - **Priority:** P1 · **Gaps:** same selector gap as UC-WORK-11
 
-### Notes
+### Visit notes (removed)
 
-#### UC-WORK-13 — Free-text notes are persisted verbatim
+#### UC-WORK-13 — Persisting free-text visit notes (deprecated)
 
-- **Actor:** Publisher
-- **Route:** `/work/:id`
-- **Preconditions (seed):** same shape, fresh id `d-notes` / `tid-7`
-- **Steps:** 1. open the link → 2. check the row → 3. type `Conversamos sobre a Bíblia, ficou interessado.` into the `Notas` textarea (id `congregation-address`, label `Conte como foi o contato:`) → 4. `Concluir`
-- **Expected UI:** dialog closes normally
-- **Expected persistence:** the new history doc has `notes: 'Conversamos sobre a Bíblia, ficou interessado.'` exactly (no trimming/transformation in `handleFormSubmit`)
-- **Edge cases:** opening the history dialog afterward (UC-WORK-18) shows that exact string as the row's body text
-- **Priority:** P1 · **Gaps:** no `data-testid` on the textarea; use `#congregation-address`
+Superseded by UC-WORK-31: the completion and edit dialogs no longer collect free text about a visit.
 
-#### UC-WORK-14 — Leaving notes empty persists an empty string
+#### UC-WORK-14 — Empty visit notes and their history placeholder (deprecated)
 
-- **Actor:** Publisher
-- **Route:** `/work/:id`
-- **Preconditions (seed):** same shape, fresh id `d-empty-notes` / `tid-8`
-- **Steps:** 1. open the link → 2. check the row → 3. leave the `Notas` textarea empty → 4. `Concluir` → 5. open the history button on the now-done row
-- **Expected UI:** the history dialog (`Histórico de Visitas`) renders that row's body as `Sem observações` — the template's `{{ history.notes ? history.notes : 'Sem observações' }}` fallback, since `notes` is `''` (falsy)
-- **Expected persistence:** the new history doc has `notes: ''` (not `null`/`undefined` — the form control's initial value)
-- **Edge cases:** this is distinct from "no history at all" (UC-WORK-18) — the button is present here because `history.length === 1` after the first completion
-- **Priority:** P2 · **Gaps:** none beyond the general selector gap
+Superseded by UC-WORK-31: there is no empty-string field or placeholder.
 
 ### Cancel, edit, undo
 
@@ -184,7 +170,7 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Actor:** Publisher
 - **Route:** `/work/:id`
 - **Preconditions (seed):** same shape, fresh id `d-cancel` / `tid-9`
-- **Steps:** 1. open the link → 2. check the row → 3. in the dialog, change the outcome, tick `Aceitou revisita`, type notes → 4. click `Cancelar`
+- **Steps:** 1. open the link → 2. check the row → 3. in the dialog, change the outcome → 4. click `Cancelar`
 - **Expected UI:** dialog closes (`libDialogClose`, no `dialogRef.close(data)` call); the row remains in `Territórios`, checkbox unchecked
 - **Expected persistence:** `db.getSubcollectionDocs(db.collections.territories, 'tid-9', db.historySubcollection)` is still empty; `db.getDoc(db.collections.designations, 'd-cancel').territories[0].status === 'PENDING'`; `db.getDoc(db.collections.territories, 'tid-9').lastVisit` is unchanged (`null`/absent)
 - **Edge cases:** the dialog has `disableClose = true`, so `Escape`/backdrop click do **not** close it either — only `Cancelar` or a valid `Concluir` do; a Playwright test that presses `Escape` expecting the dialog to close will fail
@@ -194,10 +180,10 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 
 - **Actor:** Publisher
 - **Route:** `/work/:id`
-- **Preconditions (seed):** a designation whose embedded territory already carries one `history` entry: `seed.factories.buildDesignationTerritory({ id: 'tid-10', congregationId: seed.ids.congregation, status: 'DONE', history: [seed.factories.buildVisitHistory({ id: 'visit-1', visitOutcome: 0, notes: 'original', date: new Date('2024-05-01T10:00:00Z') })] })`; matching `buildTerritory({ id: 'tid-10', ... })` with the same visit in its `history`
-- **Steps:** 1. open the link (the territory renders under `Concluídos`, since `status: 'DONE'`) → 2. click the pencil (`handleEdit`) → 3. dialog title `Editar Visita`, form pre-filled from the last history entry (`notes: 'original'`, outcome `Morador contatado`) → 4. change `notes` to `'updated'` → 5. `Atualizar`
+- **Preconditions (seed):** a `DONE` designation territory and its matching live territory, both with one visit of known id and date and outcome `SPOKE`.
+- **Steps:** 1. open the link → 2. under `Concluídos`, click the pencil → 3. confirm `Editar Visita` is pre-filled from the last visit → 4. select `Ninguém atendeu` → 5. `Atualizar`
 - **Expected UI:** submit label reads `Atualizar` (not `Concluir`); dialog closes
-- **Expected persistence:** `db.getSubcollectionDocs(db.collections.territories, 'tid-10', db.historySubcollection)` still has exactly **one** doc, same `id === 'visit-1'` and the **same** `date` (`2024-05-01T10:00:00Z`) — `handleEdit` explicitly reuses `lastHistoryEntry?.date` and `lastHistoryEntry?.id`; only `notes` (and any other form field actually changed) differs: `notes === 'updated'`
+- **Expected persistence:** the territory history subcollection, parent `recentHistory`, and designation's embedded `history` each contain one visit with the original id and date, the new outcome (`NOT_ANSWERED`), and no `notes` key.
 - **Edge cases:** `handleEdit` operates on `this.territory.history` (the **designation-embedded** array), not the real subcollection — if the embedded snapshot's `history` ever diverges from the subcollection (e.g. UC-WORK-23's overwrite defect), editing "the last visit" edits the embedded copy, and the write-back still targets the real doc by the same reused `id`, so the two stay in sync only because the id/date are carried over unchanged
 - **Priority:** P1 · **Gaps:** no `data-testid` on the pencil button; select via its `lib-icon-button` + `pencil-lined` icon or DOM order
 
@@ -218,10 +204,10 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 
 - **Actor:** Publisher
 - **Route:** `/work/:id`
-- **Preconditions (seed):** two rows in the same designation — one `buildDesignationTerritory({ id: 'tid-12', history: [] })` (empty array, not omitted) and one `buildDesignationTerritory({ id: 'tid-13', history: [seed.factories.buildVisitHistory({ visitOutcome: 0, notes: 'obs', isRevisit: true, name: 'Roberto' })] })`
+- **Preconditions (seed):** two rows in the same designation — one `buildDesignationTerritory({ id: 'tid-12', history: [] })` (empty array, not omitted) and one `buildDesignationTerritory({ id: 'tid-13', history: [seed.factories.buildVisitHistory({ visitOutcome: 0, isRevisit: true, name: 'Roberto' })] })`
 - **Steps:** 1. open the link → 2. inspect both rows' button groups
-- **Expected UI:** `tid-12`'s row has **no** clock/history icon button (`@if (territory.history && territory.history.length > 0)` is false for `[]`); `tid-13`'s row has it — clicking opens `Histórico de Visitas` showing one entry, its notes text, a `Revisita` badge (`title="Essa pessoa foi marcada como revisita recentemente"`), and `Roberto, <date>` on the footer line, footer button `Fechar`
-- **Expected persistence:** `db.getDoc(db.collections.designations, id).territories` — entry for `tid-12` has `history: []`, entry for `tid-13` has `history.length === 1`
+- **Expected UI:** `tid-12`'s row has **no** clock/history icon button; `tid-13`'s row has it. Clicking opens `Histórico de Visitas` showing one entry with its outcome, a `Revisita` badge, `Roberto` and the visit date; footer button `Fechar`.
+- **Expected persistence:** opening history is read-only. The first territory still has `history: []`; the second still has one entry. If an existing snapshot carries legacy `notes`, the dialog does not show the text or rewrite the snapshot.
 - **Edge cases:** the dialog's list comes from `territory.history.slice().reverse()` — the **embedded** array, not `getTerritoryVisitHistory(id)` against the subcollection ([`data-model.md §4.2`](../domain/data-model.md#42-designation-territories-are-frozen-snapshots)); a visit added to the real subcollection by some other means (e.g. directly via `/territories`) after the designation was created never appears here
 - **Priority:** P1 · **Gaps:** no `data-testid` on the history button or dialog rows; select by icon (`time-17`) or by the dialog title text
 
@@ -337,15 +323,25 @@ The visit write-back now performs a fourth sequenced write to the header progres
 - **Actor:** Anonymous publisher
 - **Route:** `/work/:id`
 - **Preconditions (seed):** A territory and active designation seeded with initial `city` / `address` / `note` / `positionIndex`, followed by a direct Firestore update mutating `territories/{id}` (`city`, `address`, `note`, `positionIndex`) after the designation snapshot was created.
-- **Steps:** 1. Open `/work/:id` and complete the visit → 2. Edit the completed visit's notes → 3. Undo the completed visit
+- **Steps:** 1. Open `/work/:id` and complete the visit → 2. Edit the completed visit's outcome → 3. Undo the completed visit
 - **Expected persistence:** Completing, editing, and undoing the visit update only `lastVisit` and `recentHistory` on `territories/{id}`; the parent territory's updated `city`, `address`, `note`, and `positionIndex` remain intact throughout.
+- **Priority:** P0 · **Coverage:** `work-designation.spec.ts`
+
+#### UC-WORK-31 — Record a visit without collecting or sharing free-text visit notes
+
+- **Actor:** Publisher with a designation link
+- **Route:** `/work/:id`
+- **Preconditions (seed):** one pending territory with empty history in an active designation.
+- **Steps:** Open `Concluir Visita`, leave `Morador contatado` selected, enter a publisher name, submit, then open `Histórico de Visitas` on the completed row.
+- **Expected UI:** the form has no notes textarea. The history row shows the recorded visit and publisher name, without the former `Sem observações` placeholder.
+- **Expected persistence:** `territories/{tid}/history/{visitId}`, `territories/{tid}.recentHistory[0]`, and `designations/{id}.territories[0].history[0]` have the same visit id, outcome and name, and none has a `notes` key. The shared territory `Observação` is separate (UC-WORK-30).
 - **Priority:** P0 · **Coverage:** `work-designation.spec.ts`
 
 ## Testability gaps (summary)
 
 - **Zero `data-testid`s exist on `/work/:id`** — the four app-wide ids (`territories-heading`, `territories-list`,
   `territories-city-filter`, `territory-list-item`) all belong to `/territories`. Every affordance here (checkbox, dialog fields, submit/cancel buttons, pencil/eraser/maps/history icons, the confirm dialog) must be selected by pt-BR text, `title` attributes, or the handful of stable ids (`#revisit-checkbox`,
-  `#publisher-name`, `#congregation-address`).
+  `#publisher-name`).
 - **Confirmed defects to lock in as today's behaviour, not tomorrow's fix:**
   - UC-WORK-04 — an embedded territory without `history` (the factory default, and the default baseline
     `seed-designation` itself) crashes the read pipeline and hangs on `Loading...` forever.

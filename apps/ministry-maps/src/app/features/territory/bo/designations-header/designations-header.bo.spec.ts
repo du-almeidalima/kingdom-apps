@@ -30,7 +30,6 @@ const historyEntry = (id: string): TerritoryVisitHistory => ({
   visitOutcome: VisitOutcomeEnum.SPOKE,
   isRevisit: false,
   date: new Date(2024, 0, 1),
-  notes: `visit ${id}`,
 });
 
 const activeHeader = designationsHeaderMockBuilder({ id: 'HEADER-ACTIVE' });

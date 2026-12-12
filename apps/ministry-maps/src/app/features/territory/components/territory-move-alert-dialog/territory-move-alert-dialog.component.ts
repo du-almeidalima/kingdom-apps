@@ -36,12 +36,7 @@ export enum MoveResolutionActionsEnum {
       <!-- REPORTS -->
       <div class="overflow-y-auto" style="max-height: 30dvh">
         @for (report of historyReports; track report.id) {
-          <figure class="quote-report">
-            <blockquote class="quote-report__quote">
-              {{ report.notes }}
-            </blockquote>
-            <figcaption class="quote-report__caption text-gray-600 t-caption">{{ report.date | date }}</figcaption>
-          </figure>
+          <p class="t-caption">{{ report.date | date }}</p>
         }
       </div>
 
@@ -125,9 +120,7 @@ export class TerritoryMoveAlertDialogComponent {
   constructor() {
     const data = this.data;
 
-    this.historyReports = data.history?.filter((history) => {
-      return history.visitOutcome === VisitOutcomeEnum.MOVED && history?.notes?.length > 1;
-    });
+    this.historyReports = data.history.filter((history) => history.visitOutcome === VisitOutcomeEnum.MOVED);
 
     this.form = new FormGroup({
       action: new FormControl(MoveResolutionActionsEnum.MARK_AS_RESOLVED as MoveResolutionActionsEnum, {

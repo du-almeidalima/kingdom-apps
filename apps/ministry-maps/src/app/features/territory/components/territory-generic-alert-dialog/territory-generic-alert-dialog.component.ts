@@ -32,18 +32,13 @@ export type TerritoryGenericAlertDialogData = {
       <!-- REPORTS -->
       <div class="overflow-y-auto" style="max-height: 30dvh">
         @for (report of data.history; track report.id) {
-          <figure class="quote-report">
-            <blockquote class="quote-report__quote">
-              {{ report.notes }}
-            </blockquote>
-            <figcaption class="quote-report__caption text-gray-600 t-caption">
-              @if (report.name) {
-                <span>{{ report.name | slice: 0 : 30 }}</span
-                >,&nbsp;
-              }
-              {{ report.date | date }}
-            </figcaption>
-          </figure>
+          <p class="t-caption">
+            @if (report.name) {
+              <span>{{ report.name | slice: 0 : 30 }}</span
+              >,
+            }
+            {{ report.date | date }}
+          </p>
         }
       </div>
 
