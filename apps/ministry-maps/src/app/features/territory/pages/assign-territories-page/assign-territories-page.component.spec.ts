@@ -322,22 +322,22 @@ describe('AssignTerritoriesPageComponent', () => {
     expect(openSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('re-triggers the share when an assigned territory is tapped', () => {
+  it('re-triggers the share when Reenviar is requested for an assigned territory', () => {
     const { component } = render();
     component.handleTerritoryCheck(true, mockTerritory1);
     submitDesignation(component, 'DESIG-1');
     expect(openSpy).toHaveBeenCalledTimes(1);
 
-    component.handleAssignedTerritoryClick(mockTerritory1.id);
+    component.handleResendDesignation(mockTerritory1.id);
 
     expect(openSpy).toHaveBeenCalledTimes(2);
     expect(openSpy).toHaveBeenLastCalledWith(expect.stringContaining('DESIG-1'));
   });
 
-  it('does nothing when tapping a territory that has no designation', () => {
+  it('does nothing when Reenviar is requested for a territory that has no designation', () => {
     const { component } = render();
 
-    component.handleAssignedTerritoryClick('UNKNOWN-TERRITORY');
+    component.handleResendDesignation('UNKNOWN-TERRITORY');
 
     expect(openSpy).not.toHaveBeenCalled();
   });

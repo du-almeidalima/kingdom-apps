@@ -10,8 +10,9 @@ import { expect, Locator, Page } from '@playwright/test';
  * testid, so its inner `<input>` is targeted. Checkbox rows are the
  * `assign-territory-checkbox` components; ticking happens by clicking the row
  * (the testid sits on the wrapping `<label>`), and the checked state is read
- * from the hidden inner `input[type=checkbox]:checked`. Clicking a row that is
- * already assigned (checked-and-disabled) re-triggers the designation share.
+ * from the hidden inner `input[type=checkbox]:checked`. Re-sharing a designation
+ * for a row already assigned (checked-and-disabled) happens from `Reenviar`
+ * (`assign-territory-resend`) inside its expanded details.
  */
 export class AssignTerritoriesPage {
   readonly heading: Locator;

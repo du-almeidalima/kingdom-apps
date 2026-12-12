@@ -71,33 +71,16 @@
             class="territory-list-item mb-3"
             cdkDrag
             [cdkDragDisabled]="selectedCity() === ALL_OPTION || sortBy !== TerritoriesOrderBy.SAVED_INDEX"
+            [cdkDragStartDelay]="{ touch: 400, mouse: 0 }"
             [territory]="territory"
+            [showCity]="selectedCity() === ALL_OPTION"
             (edit)="handleOpenManageTerritoryDialog($event)"
             (history)="handleOpenHistory($event)"
             (remove)="handleRemoveTerritory($event)"
             (resolveMove)="handleResolveMoveAlert($event)"
             (resolveRevisit)="handleResolveRevisitAlert($event)"
             (resolveStopVisiting)="handleResolveStopVisitingAlert($event)"
-          >
-            @if (selectedCity() !== ALL_OPTION) {
-              <button
-                lib-icon-button
-                cdkDragHandle
-                data-testid="territory-item-drag-handle"
-                [cdkDragHandleDisabled]="sortBy !== TerritoriesOrderBy.SAVED_INDEX"
-                [disabled]="sortBy !== TerritoriesOrderBy.SAVED_INDEX"
-                type="button"
-                style="cursor: grab"
-                [title]="
-                  sortBy === TerritoriesOrderBy.SAVED_INDEX
-                    ? ''
-                    : 'Para ordernar manualmente, use a ordenação Ordem de Cadastro'
-                "
-              >
-                <lib-icon icon="cursor-23" fillColor="currentColor" />
-              </button>
-            }
-          </kingdom-apps-territory-list-item>
+          />
         }
       </section>
     }

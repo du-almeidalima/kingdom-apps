@@ -21,8 +21,7 @@ import { DesignationStatusEnum } from '../../src/models/enums/designation-status
  * Seed block is adapted from `docs/journeys/j-04-moved-alert-resolution.md`:
  * the `note` is set on the designation snapshot too, because the work write-back
  * (work-page.component.ts handleTerritoryUpdated) overwrites the territory doc
- * with the designation snapshot fields — an empty snapshot note would clobber
- * the seeded note and hide the Mudou badge (UC-TERR-27).
+ * with the designation snapshot fields.
  */
 test('J-04 — Moved alert: report → observe → resolve → verify gone', async ({ page, signInAs, seed, db }) => {
   // ── Seed: one territory + one active designation embedding it ──────────────
@@ -31,7 +30,7 @@ test('J-04 — Moved alert: report → observe → resolve → verify gone', asy
     congregationId: seed.ids.congregation,
     city: 'São Paulo',
     address: 'Rua da Mudança, 404 - Moema',
-    note: 'Portaria 24h.', // non-empty note REQUIRED for badges (UC-TERR-27)
+    note: 'Portaria 24h.',
     history: [],
   });
   const designation = seed.factories.buildDesignation({

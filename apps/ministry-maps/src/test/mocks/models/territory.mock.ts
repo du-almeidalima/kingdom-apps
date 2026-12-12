@@ -34,6 +34,14 @@ export class TerritoryRepositoryMock implements TerritoryRepository {
     return of([]);
   }
 
+  getByIds(_ids: string[]): Observable<Territory[]> {
+    return of([]);
+  }
+
+  getByIdsFromCache(_ids: string[]): Observable<Territory[]> {
+    return of([]);
+  }
+
   getNextPositionIndexForCity(_city: string): Observable<number> {
     return of(0);
   }

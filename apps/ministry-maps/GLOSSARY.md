@@ -36,6 +36,10 @@ _Avoid_: Batch, campaign
 A recorded contact attempt at a territory, with a date, outcome, revisit flag, and optional publisher name. The shared _Observação_ describes the territory, not an individual visit.
 _Avoid_: Call, log entry, check-in
 
+**Personal Note** (_Nota pessoal_):
+Free text a publisher writes about a territory, kept only on their own device and never sent to the server. One notebook per device, shared whether signed in or anonymous.
+_Avoid_: Visit note, observation, history note
+
 **Revisit** (_Revisita_):
 A follow-up visit requested or agreed to by the householder during a previous contact.
 _Avoid_: Return call, callback

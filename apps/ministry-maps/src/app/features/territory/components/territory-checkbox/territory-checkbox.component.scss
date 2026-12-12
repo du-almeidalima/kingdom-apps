@@ -7,11 +7,16 @@
 
 .territory-checkbox {
   $border-size: 1px;
+  $padding: 0.75rem;
 
-  display: flex;
+  display: grid;
+  // indicator | icon | content | actions — the details rows line up through subgrid.
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
 
   width: 100%;
   min-height: 7.5rem;
+  padding: $padding 0.5rem $padding $padding;
   border: $border-size solid var(--kui-color-border, #{variables.$light-grey-100});
 
   background-color: var(--kui-color-surface-elevated, #{variables.$white-100});
@@ -20,8 +25,7 @@
 
   &--disabled {
     background-color: var(--kui-color-control-disabled, #{variables.$light-grey-100});
-    // Assigned rows stay clickable: tapping them re-sends the designation share link.
-    cursor: pointer;
+    cursor: default;
 
     // Dim the icon to the disabled tone (noticeable in dark mode, where the full-contrast
     // icon used to make assigned rows hard to tell apart from selectable ones).
@@ -32,12 +36,6 @@
 
   &--selected {
     border-color: var(--kui-color-action-primary, #{variables.$green-400});
-  }
-
-  &__title-subtitle-container {
-    display: flex;
-    flex-flow: row nowrap;
-    gap: 0.75rem;
   }
 
   &__title {
@@ -55,8 +53,6 @@
     $size: 3rem;
     $large-size: 4rem;
 
-    grid-area: icon;
-    place-self: start center;
     flex-shrink: 0;
 
     height: $size;
@@ -70,19 +66,14 @@
   }
 
   &__control-container {
-    flex: 1;
-    display: flex;
-    flex-flow: row nowrap;
-    justify-content: flex-start;
-    align-items: flex-start;
-    gap: 2rem;
+    grid-column: 2 / -1;
 
-    padding: 0.75rem 0.5rem 0.75rem 0.75rem;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: start;
   }
 
   &__description {
-    flex: 1;
-
     display: flex;
     flex-flow: column nowrap;
     justify-content: space-between;
@@ -124,11 +115,14 @@
   }
 
   &__indicator {
-    justify-self: flex-end;
+    grid-column: 1;
+    // Spans the whole row, expanded details included, and bleeds over the padding and border.
+    grid-row: 1 / span 2;
+    margin-block: calc(-#{$padding} - #{$border-size});
+    margin-inline-start: calc(-#{$padding} - #{$border-size});
 
     display: block;
     width: 1rem;
-    margin: $border-size * -1;
 
     transition: background-color 75ms linear;
 
@@ -149,5 +143,11 @@
   &__buttons-container {
     display: flex;
     flex-flow: column nowrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__details {
+    grid-column: 2 / -1;
   }
 }

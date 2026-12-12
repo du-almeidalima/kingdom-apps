@@ -1,0 +1,24 @@
+@use 'libs/common-ui/src/lib/styles/abstract/variables';
+
+.chevron {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex-shrink: 0;
+  border-top: 2px solid var(--kui-color-text, #{variables.$text});
+  border-right: 2px solid var(--kui-color-text, #{variables.$text});
+  transform: rotate(135deg);
+  transition: transform 180ms ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  &--up {
+    transform: rotate(315deg);
+  }
+
+  &--right {
+    justify-self: center;
+    transform: rotate(45deg);
+  }
+}

@@ -1,4 +1,4 @@
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 
 import { map } from 'rxjs';
 import { UserStateService } from '../../../../state/user.state.service';
@@ -9,6 +9,18 @@ import { User } from '../../../../../models/user';
 
 const canAccessRoute = (user: User, roles: string[]) => {
   return user?.role === RoleEnum.APP_ADMIN || roles.includes(user?.role);
+};
+
+/** Matches only for a signed-in publisher; a signed-out one falls through to the guest page. */
+export const signedInGuard: CanMatchFn = () => {
+  const userState = inject(UserStateService);
+  const authService = inject(AuthService);
+
+  if (userState.currentUser) {
+    return true;
+  }
+
+  return authService.resolveUserFromAuthProvider().pipe(map((user) => !!user));
 };
 
 export const authGuard: CanActivateFn = (route) => {

@@ -19,6 +19,12 @@ export abstract class TerritoryRepository {
 
   abstract getAllInIds(ids: string[]): Observable<Territory[]>;
 
+  /** Territories by id, without their visit history. */
+  abstract getByIds(ids: string[]): Observable<Territory[]>;
+
+  /** Same as {@link getByIds}, reading only the local Firestore cache. */
+  abstract getByIdsFromCache(ids: string[]): Observable<Territory[]>;
+
   abstract add(territory: Omit<Territory, 'id'>): Observable<Territory>;
 
   abstract update(territory: TerritoryUpdate): Observable<void>;

@@ -36,7 +36,7 @@ apps/ministry-maps/e2e/
 │   ├── whatsapp-link.util.ts     # captureWhatsAppPopup — whatsapp:// popup URL decoder
 │   ├── csv-download.util.ts      # downloadCsv / downloadXlsx — BOM-aware CSV reader + OOXML worksheet reader
 │   ├── native-dialog.util.ts     # acceptNextDialog/dismissNextDialog — native confirm() handlers
-│   └── cdk-drag.util.ts          # dragRowByMouse — CDK drag-drop via the low-level mouse API
+│   └── cdk-drag.util.ts          # dragRowByMouse / touchRow — CDK drag-drop via low-level pointer input
 ├── seed/                         ← composable data seeding
 │   ├── types.ts                  # SeedDefinition (all fields optional), *Seed types
 │   ├── seeder.ts                 # write(def) → Firestore + Auth emulators
@@ -87,7 +87,7 @@ apps/ministry-maps/e2e/
     ├── work-designation.spec.ts  # receive, complete, edit, undo, and expiry paths
     ├── users.spec.ts             # user management & role editing specs
     ├── users-invites.spec.ts     # invitation link creation & sharing specs
-    ├── profile.spec.ts           # profile identity, congregation switch & logout specs
+    ├── profile.spec.ts           # profile identity, congregation switch, logout & Minhas notas specs
     ├── configuration.spec.ts     # congregation city management & territory cascade specs
     ├── journey-admin-assign-work.spec.ts
     ├── journey-visit-feedback.spec.ts
@@ -96,7 +96,8 @@ apps/ministry-maps/e2e/
     ├── journey-city-rename.spec.ts
     ├── journey-expired-designation.spec.ts
     ├── journey-statistics-reconciliation.spec.ts
-    └── journey-empty-system.spec.ts
+    ├── journey-empty-system.spec.ts
+    └── journey-personal-note-across-screens.spec.ts
 ```
 
 ## Configuration (`config/`)
@@ -325,14 +326,15 @@ await toast.expectText('Salvo com sucesso');
 Canonical helpers for browser-level interactions — use them instead of copying boilerplate into specs. All are pure Playwright + Node (no
 `test`/`expect` imports), so they also work from fixtures.
 
-| Helper                                               | Technique                                                                                                                                         | Serves                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `stubWindowOpen(page)` / `getOpenedUrls(page)`       | Records `window.open` URLs via `addInitScript` — the robust option when `waitForEvent('popup')` can't work (custom protocols, `_self` navigation) | UC-USERS-14, UC-WORK-19 (Firefox/Safari branch) |
-| `captureWhatsAppPopup(page, trigger)`                | Wraps `waitForEvent('popup')` around the trigger, decodes the `whatsapp://send?text=…` URL → `{ whatsappUrl, text, sharedUrl }`                   | UC-ASSIGN-19, J-01                              |
-| `downloadCsv(page, trigger)`                         | Wraps `waitForEvent('download')`, reads the file from `download.path()` — keeps the `\uFEFF` BOM for the caller to assert                         | UC-TERR-34, J-08                                |
-| `downloadXlsx(page, trigger)`                        | Same capture for an `.xlsx` download; parses its first worksheet into `[headerRow, ...dataRows]` via the built-in OOXML reader                   | UC-TERR-34b, J-08                               |
-| `acceptNextDialog(page)` / `dismissNextDialog(page)` | One-shot native `confirm()` handlers — register **before** the click                                                                              | UC-CFG-10, J-05                                 |
-| `dragRowByMouse(page, source, target)`               | CDK drag-drop via hover → `mouse.down()` → stepped `mouse.move()` → `mouse.up()` (`dragTo()` does not work)                                       | UC-TERR-21                                      |
+| Helper                                               | Technique                                                                                                                                                           | Serves                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `stubWindowOpen(page)` / `getOpenedUrls(page)`       | Records `window.open` URLs via `addInitScript` — the robust option when `waitForEvent('popup')` can't work (custom protocols, `_self` navigation)                   | UC-USERS-14, UC-WORK-19 (Firefox/Safari branch) |
+| `captureWhatsAppPopup(page, trigger)`                | Wraps `waitForEvent('popup')` around the trigger, decodes the `whatsapp://send?text=…` URL → `{ whatsappUrl, text, sharedUrl }`                                     | UC-ASSIGN-19, J-01                              |
+| `downloadCsv(page, trigger)`                         | Wraps `waitForEvent('download')`, reads the file from `download.path()` — keeps the `\uFEFF` BOM for the caller to assert                                           | UC-TERR-34, J-08                                |
+| `downloadXlsx(page, trigger)`                        | Same capture for an `.xlsx` download; parses its first worksheet into `[headerRow, ...dataRows]` via the built-in OOXML reader                                      | UC-TERR-34b, J-08                               |
+| `acceptNextDialog(page)` / `dismissNextDialog(page)` | One-shot native `confirm()` handlers — register **before** the click                                                                                                | UC-CFG-10, J-05                                 |
+| `dragRowByMouse(page, source, target)`               | CDK drag-drop from any `source` (row or handle) via hover → `mouse.down()` → stepped `mouse.move()` → `mouse.up()` (`dragTo()` does not work)                       | UC-TERR-21, UC-CFG-11                           |
+| `touchRow(page, source, target, holdMs)`             | CDP touch drag — `touchStart` → hold `holdMs` (default 500ms, past `/territories` 400ms touch delay; pass e.g. 60ms for a swipe) → stepped `touchMove` → `touchEnd` | UC-TERR-40                                      |
 
 ## Running Tests
 

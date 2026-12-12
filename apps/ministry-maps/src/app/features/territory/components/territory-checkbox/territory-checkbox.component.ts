@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, forwardRef, inject, input, output, signal } from '@angular/core';
 import { Territory } from '../../../../../models/territory';
-import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import openGoogleMapsHandler from '../../../../shared/utils/open-google-maps';
 import { IconButtonComponent, IconComponent, Icons } from '@kingdom-apps/common-ui';
 import { Dialog } from '@angular/cdk/dialog';
@@ -11,6 +11,7 @@ import mapTerritoryIcon, { isIconLarge } from '../../../../shared/utils/territor
 import { DatePipe, NgClass } from '@angular/common';
 import { VisitOutcomeToIconPipe } from '../../../../shared/pipes/visit-outcome-to-icon/visit-outcome-to-icon.pipe';
 import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
+import { TerritoryDetailsComponent } from '../territory-details/territory-details.component';
 
 @Component({
   selector: 'kingdom-apps-territory-checkbox',
@@ -29,40 +30,37 @@ import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
       class="territory-checkbox"
       data-testid="assign-territory-checkbox"
       [for]="territory().id"
-      [title]="disabled() ? assignedTitle : null"
       [ngClass]="{
         'territory-checkbox--disabled': disabled(),
         'territory-checkbox--selected': !disabled() && value(),
       }"
-      (click)="handleCardClick($event)"
     >
+      <span class="territory-checkbox__indicator" [ngClass]="statusClass()"></span>
       <div class="territory-checkbox__control-container">
         <input
+          #checkboxInput
           type="checkbox"
           [name]="territory().id"
           [id]="territory().id"
           [checked]="value()"
-          [ngModel]="value()"
+          [disabled]="disabled()"
           hidden
-          (ngModelChange)="setValue($event)"
+          (change)="setValue(checkboxInput.checked)"
+        />
+        <lib-icon
+          class="territory-checkbox__icon"
+          [ngClass]="{ 'territory-checkbox__icon--large': isIconLarge() }"
+          [fillColor]="iconColor"
+          [icon]="icon()"
         />
         <div
           class="territory-checkbox__description"
           [ngClass]="{ 'territory-checkbox__description--disabled': disabled() }"
         >
-          <!-- Title and Subtitle -->
-          <div class="territory-checkbox__title-subtitle-container">
-            <lib-icon
-              class="territory-checkbox__icon"
-              [ngClass]="{ 'territory-checkbox__icon--large': isIconLarge() }"
-              [fillColor]="iconColor"
-              [icon]="icon()"
-            />
-            <!-- Address and Note -->
-            <div class="flex flex-col gap-1">
-              <h3 class="territory-checkbox__title">{{ territory().address }}</h3>
-              <span class="territory-checkbox__subtitle">{{ territory().note }}</span>
-            </div>
+          <!-- Address and Note -->
+          <div class="flex flex-col gap-1">
+            <h3 class="territory-checkbox__title">{{ territory().address }}</h3>
+            <span class="territory-checkbox__subtitle">{{ territory().note }}</span>
           </div>
           <!-- VISIT CONTAINER -->
           <div class="territory-checkbox__visit-container">
@@ -133,32 +131,46 @@ import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
               <lib-icon [fillColor]="buttonIconColor" icon="map-5"></lib-icon>
             </button>
           }
-          @if (territory().recentHistory?.length) {
-            <button lib-icon-button type="button" (click)="handleOpenHistory()">
-              <lib-icon [fillColor]="buttonIconColor" icon="time-17"></lib-icon>
-            </button>
-          }
+          <button
+            lib-icon-button
+            type="button"
+            data-testid="assign-territory-expand"
+            [attr.aria-expanded]="isExpanded()"
+            [title]="isExpanded() ? 'Ocultar detalhes' : 'Mostrar detalhes'"
+            (click)="handleToggleExpand()"
+          >
+            <span class="chevron" [class.chevron--up]="isExpanded()"></span>
+          </button>
         </div>
       </div>
-      <span class="territory-checkbox__indicator" [ngClass]="statusClass()"></span>
+      <kingdom-apps-territory-details
+        class="territory-checkbox__details"
+        [territory]="territory()"
+        [expanded]="isExpanded()"
+        [(editingNote)]="isEditingNote"
+        [canResend]="disabled()"
+        testIdPrefix="assign-territory"
+        (historyRequested)="handleOpenHistory()"
+        (resendRequested)="resendRequested.emit()"
+      />
     </label>
   `,
-  imports: [FormsModule, NgClass, IconComponent, DatePipe, IconButtonComponent, VisitOutcomeToIconPipe],
+  imports: [NgClass, IconComponent, DatePipe, IconButtonComponent, VisitOutcomeToIconPipe, TerritoryDetailsComponent],
 })
 export class TerritoryCheckboxComponent implements ControlValueAccessor {
   private readonly dialog = inject(Dialog);
 
   protected readonly iconColor = 'currentColor';
   protected readonly VisitOutcomeEnum = VisitOutcomeEnum;
-  /** Tooltip hinting that tapping an already-assigned (disabled) row re-sends the designation. */
-  protected readonly assignedTitle = 'Enviar designação novamente';
+  protected readonly isExpanded = signal(false);
+  protected readonly isEditingNote = signal(false);
 
   buttonIconColor = 'var(--kui-color-action-primary)';
 
   territory = input.required<Territory>();
 
-  /** Emitted when the disabled (already assigned) card itself is tapped, excluding its action buttons. */
-  assignedClick = output();
+  /** Emitted when the Reenviar row of an already-assigned row is clicked. */
+  resendRequested = output();
 
   hasRecentRevisit = computed(() => TerritoryAlertsBO.hasRecentRevisit(this.territory()));
   hasRecentlyMoved = computed(() => TerritoryAlertsBO.hasRecentlyMoved(this.territory()));
@@ -218,28 +230,17 @@ export class TerritoryCheckboxComponent implements ControlValueAccessor {
     this.onTouched();
   }
 
-  /**
-   * Tapping a disabled (already assigned) card re-triggers the designation share (handled by the
-   * parent page). Clicks on the inner action buttons keep their own behavior and are ignored here.
-   */
-  handleCardClick(event: MouseEvent) {
-    if (!this.disabled()) {
-      return;
-    }
-
-    // Suppress the native label→checkbox activation
-    event.preventDefault();
-
-    if ((event.target as HTMLElement).closest('button')) {
-      return;
-    }
-
-    this.assignedClick.emit();
-  }
-
   // Maybe the handleOpenMaps and handleOpenHistory should not be part of this component
   handleOpenMaps(mapsLink: string) {
     openGoogleMapsHandler(mapsLink, this.territory());
+  }
+
+  handleToggleExpand() {
+    this.isExpanded.update((expanded) => !expanded);
+
+    if (!this.isExpanded()) {
+      this.isEditingNote.set(false);
+    }
   }
 
   handleOpenHistory() {

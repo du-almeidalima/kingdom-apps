@@ -261,24 +261,24 @@ This document describes the behavioural use cases for the `/territories/assign` 
 'clipboard-write'])` step added before reading `navigator.clipboard.readText()`
 - **Priority:** P2 · **Gaps:** documents the current absence; no automatable clipboard flow exists today
 
-#### UC-ASSIGN-25 — Tapping an already-assigned territory re-triggers the share for its designation
+#### UC-ASSIGN-25 — Expanding an already-assigned territory and tapping Reenviar re-triggers the share for its designation
 
 - **Actor:** Admin
 - **Route:** `/territories/assign`
 - **Preconditions (seed):** default baseline
-- **Steps:** 1. tick `Rua das Acácias, 45 - Pinheiros` and `Rua Harmonia, 300 - Vila Madalena` → 2. submit, capture designation id `D1` from the share link (UC-ASSIGN-19) → 3. tap the now checked-and-disabled row for `Rua das Acácias, 45 - Pinheiros`
-- **Expected UI:** after step 2 the submitted rows render checked-and-disabled with `title="Enviar designação novamente"` and `cursor: pointer`. Tapping such a row emits `TerritoryCheckboxComponent.assignedClick` (a touch-first affordance — the click handler deliberately has no keyboard activation, since this screen is primarily used on mobile devices), which the page resolves through the `assignedDesignations` map (`designationId → territoryIds`) to call `shareDesignation(D1)` again — producing the same `whatsapp://send?text={location.origin}/work/D1` link and delivery path (desktop `window.open` / mobile `location.href`) as the original submission. The row stays checked-and-disabled afterwards
+- **Steps:** 1. tick `Rua das Acácias, 45 - Pinheiros` and `Rua Harmonia, 300 - Vila Madalena` → 2. submit, capture designation id `D1` from the share link (UC-ASSIGN-19) → 3. tap `assign-territory-expand` on the now checked-and-disabled row for `Rua das Acácias, 45 - Pinheiros` → 4. tap `Reenviar` (`assign-territory-resend`)
+- **Expected UI:** after step 2 the submitted rows render checked-and-disabled (`input[type="checkbox"]` natively `disabled`, `cursor: default`, no tooltip `title`). Tapping the row body (title, icon, note text) does **not** re-share and does **not** change the checked state. Expanded details show a `Reenviar` button row (`assign-territory-resend`, `paper-plane-2` icon — same icon as the `Reenviar` button on `territories/designations` cards — label `Reenviar`, right chevron, `territory-details__row` styling) after `Histórico de visitas`, driven by `TerritoryDetailsComponent`'s `canResend` input (`[canResend]="disabled()"` from `TerritoryCheckboxComponent`, so it only renders on already-assigned rows). Clicking it emits `TerritoryDetailsComponent.resendRequested` → `TerritoryCheckboxComponent.resendRequested` → `AssignTerritoriesPageComponent.handleResendDesignation(territoryId)`, which looks up the designation id via `designationIdForTerritory` (`state.assignedTerritoryIndex()`) to call `shareDesignation(D1)` again — producing the same `whatsapp://send?text={location.origin}/work/D1` link and delivery path (desktop `window.open` / mobile `location.href`) as the original submission. The row stays checked-and-disabled afterwards
 - **Expected persistence:** none — re-sharing never writes; `db.getCollectionDocs(db.collections.designations)` is unchanged and `D1` is untouched
-- **Edge cases:** the tap does **not** open the assignment-confirmation dialog (`findImportantAlert`) — that flow belongs to _ticking_ an enabled checkbox (UC-ASSIGN-07/08); clicks that originate inside the row's action buttons never re-share (UC-ASSIGN-26); the state is session-only, so after a reload no row is assigned (UC-ASSIGN-17). This map (`designationId → territoryIds`) is the groundwork for the planned "show designations already done" view
+- **Edge cases:** unassigned rows never render `Reenviar` (`canResend` is false); `Reenviar` never opens the assignment-confirmation dialog (`findImportantAlert`) — that flow belongs to _ticking_ an enabled checkbox (UC-ASSIGN-07/08); native disabled `<input>` prevents `<label>` activation from toggling assigned rows, while the pencil button, `<textarea>` and `Histórico de visitas` button keep only their own action (UC-ASSIGN-26); session assignments survive full reload through the hydrated session stream (UC-ASSIGN-27), and after the session is stopped rows become selectable again
 - **Priority:** P0 · **Gaps:** none
 
-#### UC-ASSIGN-26 — Assigned-row affordances: Maps/History buttons keep their behavior; assigned icon is dimmed
+#### UC-ASSIGN-26 — Assigned-row affordances: Maps and the history row keep their behavior; assigned icon is dimmed
 
 - **Actor:** Admin
 - **Route:** `/territories/assign`
 - **Preconditions (seed):** default baseline (every seeded territory carries a `mapsLink` and visit history)
-- **Steps:** 1. tick `Rua das Acácias, 45 - Pinheiros` → 2. submit → 3. click the assigned row's Maps button → 4. click the assigned row's History button → 5. switch to dark mode (`emulateMedia({ colorScheme: 'dark' })` under the `system` preference)
-- **Expected UI:** the action buttons inside an assigned row are unaffected by the disabled state — Maps still opens the Google Maps link (a `window.open` to the maps URL on Chromium), History still opens the `Histórico de Visitas` dialog (`history-dialog` testid) — and **neither triggers a WhatsApp share** (`handleCardClick` ignores clicks whose target is inside a `button`). In dark mode the assigned row's territory icon renders at the disabled tone (`--kui-color-text-disabled`, computed `rgba(255, 255, 255, 0.38)`) while selectable rows keep full contrast (`--kui-color-text`, `rgba(255, 255, 255, 0.87)`); the same semantic token dims it proportionally in light mode (`rgba(0, 0, 0, 0.38)`), matching the row's already-dim description text — previously the icon stayed at full contrast, making assigned rows hard to tell apart in dark mode
+- **Steps:** 1. tick `Rua das Acácias, 45 - Pinheiros` → 2. submit → 3. click the assigned row's Maps button → 4. click the assigned row's chevron, then its `Histórico de visitas` row → 5. switch to dark mode (`emulateMedia({ colorScheme: 'dark' })` under the `system` preference)
+- **Expected UI:** the row's affordances are unaffected by the disabled state — Maps still opens the Google Maps link (a `window.open` to the maps URL on Chromium), the expanded `Histórico de visitas` row still opens the `Histórico de Visitas` dialog (`history-dialog` testid) — and **neither triggers a WhatsApp share** (Maps and `Histórico de visitas` are their own `<button>`s; assigned rows no longer share on row-body tap). In dark mode the assigned row's territory icon renders at the disabled tone (`--kui-color-text-disabled`, computed `rgba(255, 255, 255, 0.38)`) while selectable rows keep full contrast (`--kui-color-text`, `rgba(255, 255, 255, 0.87)`); the same semantic token dims it proportionally in light mode (`rgba(0, 0, 0, 0.38)`), matching the row's already-dim description text
 - **Expected persistence:** N/A (no writes in this flow); `designations` unchanged beyond the one created in step 2
 - **Edge cases:** the tone is applied via `.territory-checkbox--disabled .territory-checkbox__icon` in `territory-checkbox.component.scss`, not a dark-mode-only override — both themes consume the semantic token
 - **Priority:** P1 · **Gaps:** none
@@ -325,8 +325,8 @@ Dock state copy (pt-BR, verbatim):
 - **Steps:** 1. sign in as admin → 2. open `/territories/assign`
 - **Expected UI:** the bottom dock reflects the active session with the assigned-territory count
   (`data-testid="assign-dock-assigned-text"`: `N já designados`) and enables the Stop button (`Encerrar`);
-  the previously assigned territories render checked-and-disabled, and tapping one re-shares that
-  designation's WhatsApp link (same path as UC-ASSIGN-25, resolved through the hydrated `assignedDesignations` map)
+  the previously assigned territories render checked-and-disabled, and expanding one and tapping `Reenviar` re-shares that
+  designation's WhatsApp link (same path as UC-ASSIGN-25, resolved through the hydrated `state.assignedTerritoryIndex()` map)
 - **Expected persistence:** no writes — resume is read-only (streamed live from Firestore); `designations_header` still `IN_PROGRESS`
 - **Edge cases:** with no `IN_PROGRESS` header the dock displays `Nenhuma designação em andamento`, the Stop button is disabled,
   and every checkbox is tickable; the live stream detaches on navigation away (`takeUntilDestroyed`) to avoid background reads
@@ -456,6 +456,30 @@ seed.ids.adminUser`; both `D1.designationHeaderId` and `D2.designationHeaderId` 
 - **Edge cases:** an anonymous visitor hitting `/work/:id` instead is **not** redirected at all (that route has no guard) — do not conflate the two
 - **Priority:** P0 · **Gaps:** none
 
+### Row details
+
+#### UC-ASSIGN-22 — The chevron expands the Personal Note and, when there are visits, the visit history of a territory
+
+- **Actor:** any role that reaches the page
+- **Route:** `/territories/assign`
+- **Preconditions:** none; Personal Notes are read from the device notebook only once a row is first expanded
+- **Steps:** 1. open `/territories/assign` → 2. click `assign-territory-expand` on a row
+- **Expected UI:** every row carries the chevron (`title="Mostrar detalhes"`, `title="Ocultar detalhes"` while expanded). Expanded, the row always shows the Personal Note (`assign-territory-note`) with its edit button — or the placeholder `Adicione uma nota pessoal sobre este território.` when empty — and saved multi-line notes keep line breaks, truncate at 4 lines with ellipsis and expose full text via `title` — and, only when `recentHistory` is non-empty, the `Histórico de visitas` row (`assign-territory-history`), which opens the visit history dialog
+- **Expected persistence:** none; expanding a row or reading a note sends nothing to the server. The Personal Note component (`TerritoryPersonalNoteComponent`) is rendered inside `@defer (when expanded(); prefetch on idle)` in `TerritoryDetailsComponent`, so `TerritoryNotesBO` (and its notebook localStorage read) is not instantiated until the first row is expanded
+- **Edge cases:** expanding via the chevron never selects the territory; a territory with visits and no note shows the placeholder plus `Histórico de visitas`. Once expanded, tapping read-only note text or placeholder toggles selection via native `<label>` activation on an unassigned row, while on an assigned row the natively `disabled` checkbox stays checked and nothing is shared; the pencil button, `<textarea>` and `Histórico de visitas` button keep only their own action, and `Reenviar` (only present on assigned rows) re-shares its designation
+- **Priority:** P1 · **Gaps:** none
+
+#### UC-ASSIGN-33 — The edit button turns the Personal Note into a textarea saved on the device
+
+- **Actor:** any role that reaches the page
+- **Route:** `/territories/assign`
+- **Preconditions:** an expanded row (any row — the chevron is always present)
+- **Steps:** 1. click `assign-territory-note-edit` → 2. type in `assign-territory-note-input`
+- **Expected UI:** the note text or placeholder becomes a textarea that takes the focus and grows with the text up to three lines, then scrolls; the button `title` switches from `Editar nota` to `Concluir edição`, and clicking it again shows the text or placeholder; collapsing the row leaves the editor
+- **Expected persistence:** one second after the last keystroke the note is saved through `TerritoryNotesBO`, on the device only; clearing the text removes the note
+- **Edge cases:** the editor stays open while the note is empty; leaving edit mode with an empty note shows the placeholder and keeps the chevron; a failed save shows `Não foi possível salvar a nota neste aparelho.`
+- **Priority:** P1 · **Gaps:** none
+
 ## Testability gaps (summary)
 
 - **`data-testid` coverage is partial.** The screen carries the `assign-*` testids (heading, city select, territory list, checkbox rows, resume banner `assign-resume-banner`, stop button `assign-stop-button`) plus the FAB badge's `fab-badge` (from `FloatingActionButtonComponent`); the search input and the sort/filter dialog toggles still have none and rely on rendered pt-BR text / inner-element selectors.
@@ -474,6 +498,8 @@ seed.ids.adminUser`; both `D1.designationHeaderId` and `D2.designationHeaderId` 
 - `apps/ministry-maps/src/app/features/territory/pages/assign-territories-page/assign-territories-page.component.ts`
 - `apps/ministry-maps/src/app/features/territory/pages/assign-territories-page/assign-territories-page.component.html`
 - `apps/ministry-maps/src/app/features/territory/components/territory-checkbox/territory-checkbox.component.ts`
+- `apps/ministry-maps/src/app/features/territory/components/territory-details/territory-details.component.ts`
+- `apps/ministry-maps/src/app/features/territory/components/territory-personal-note/territory-personal-note.component.ts`
 - `apps/ministry-maps/src/app/features/territory/bo/territory/territory.bo.ts`
 - `apps/ministry-maps/src/app/features/territory/bo/designations-header/designations-header.bo.ts`
 - `apps/ministry-maps/src/app/features/territory/state/assign-territories.state.service.ts`

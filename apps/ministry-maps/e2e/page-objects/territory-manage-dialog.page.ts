@@ -15,6 +15,8 @@ export class TerritoryManageDialogPage {
   readonly citySelect: Locator;
   readonly iconSelect: Locator;
   readonly peopleInput: Locator;
+  readonly noteInput: Locator;
+  readonly noteHint: Locator;
   readonly mapsLinkInput: Locator;
   readonly bibleStudentCheckbox: Locator;
   readonly instructorInput: Locator;
@@ -28,6 +30,8 @@ export class TerritoryManageDialogPage {
     this.citySelect = this.dialog.getByTestId('territory-city-select');
     this.iconSelect = this.dialog.getByTestId('territory-icon-select');
     this.peopleInput = this.dialog.getByTestId('territory-people-input');
+    this.noteInput = this.dialog.locator('#note');
+    this.noteHint = this.dialog.getByTestId('territory-note-hint');
     this.mapsLinkInput = this.dialog.getByTestId('territory-maps-link-input');
     this.bibleStudentCheckbox = this.dialog.getByTestId('territory-bible-student-checkbox');
     this.instructorInput = this.dialog.getByTestId('territory-instructor-input');

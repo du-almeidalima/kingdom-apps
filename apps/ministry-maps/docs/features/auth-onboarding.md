@@ -161,7 +161,7 @@ English vocabulary in [`../domain/glossary.md`](../domain/glossary.md).
 - **Steps:** 1. `page.goto(route)` for each of `/home`, `/territories`, `/territories/assign`, `/territories/statistics`, `/congregation`, `/congregation/users`, `/welcome`
 - **Expected UI:** every one of them ends at URL `/login` with the `Login` heading — the guard's `resolveUserFromAuthProvider()` emits `undefined` (no Firebase session) and maps to `UrlTree(['login'])`
 - **Expected persistence:** N/A (guard redirects perform no writes); spot-assert `db.getCollectionDocs(db.collections.designations)` is untouched after the loop
-- **Edge cases:** `/work/:id` is deliberately **absent** from this list (unguarded by design, UC-WORK-01); per-feature owners of the individual legs: UC-NAV-07 (`/home`), UC-PROF-03 (`/profile`), UC-TERR-37 (`/territories`, **already covered** by `territories.spec.ts`), UC-ASSIGN-24, UC-STAT-17, UC-CFG-12, UC-USERS-17, UC-AUTH-09 (`/welcome` is covered for the non-publisher case; the anonymous case lands on `/login` per this entry)
+- **Edge cases:** `/work/:id` is deliberately **absent** from this list (unguarded by design, UC-WORK-01), and so is `/profile` (anonymous visitors get the guest profile page, UC-AUTH-13); per-feature owners of the individual legs: UC-NAV-07 (`/home`), UC-TERR-37 (`/territories`, **already covered** by `territories.spec.ts`), UC-ASSIGN-24, UC-STAT-17, UC-CFG-12, UC-USERS-17, UC-AUTH-09 (`/welcome` is covered for the non-publisher case; the anonymous case lands on `/login` per this entry)
 - **Priority:** P0 · **Gaps:** none — write this as one parametrized spec (`for (const route of [...])`) rather than six specs; do not duplicate the existing `/territories` assertion from `territories.spec.ts`
 
 #### UC-AUTH-12 — A signed-in publisher hitting any guarded admin route is funneled to `/welcome`
@@ -175,15 +175,15 @@ English vocabulary in [`../domain/glossary.md`](../domain/glossary.md).
 - **Edge cases:** per-feature owners of individual legs: UC-NAV-06 (`/home`), UC-ASSIGN-23, UC-STAT-16, UC-CFG-13, UC-USERS-16, and the `/territories` leg inside `territories-management.md` — one parametrized spec can own the whole matrix, or each feature spec can own its own leg; do not duplicate both ways
 - **Priority:** P0 · **Gaps:** none
 
-#### UC-AUTH-13 — Anonymous visitor to `/profile` redirects to `/login`; `/work/:id` remains unguarded
+#### UC-AUTH-13 — Anonymous visitor to `/profile` gets the guest profile page; `/work/:id` remains unguarded
 
 - **Actor:** Anonymous
 - **Route:** `/profile`, `/work/:id`
 - **Preconditions (seed):** default baseline; do not sign in
 - **Steps:** 1. `page.goto('/profile')` → 2. `page.goto('/work/<any-seeded-id>')`
-- **Expected UI:** `/profile` redirects to `/login`; `/work/:id` does not redirect because it is unguarded **by design** (a publisher receives a bare link — UC-WORK-01)
+- **Expected UI:** `/profile` renders only the `Minhas notas` link (UC-PROF-03) — a signed-out publisher reaches their notebook from the header profile icon; `/work/:id` does not redirect because it is unguarded **by design** (a publisher receives a bare link — UC-WORK-01)
 - **Expected persistence:** N/A; assert `db.getCollectionDocs(db.collections.users)` unchanged after the visits
-- **Edge cases:** none
+- **Edge cases:** `/profile/notifications` requires signing in
 - **Priority:** P1 · **Gaps:** none
 
 #### UC-AUTH-24 — `ORGANIZER`, `ELDER`, and `SUPERINTENDENT` cannot access `/congregation` but can access `/congregation/users`

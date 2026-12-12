@@ -16,6 +16,8 @@ import { AuthRepository } from '../../../app/repositories/auth.repository';
 import { InvitationLinkRepositoryMock } from '../models/invitation-link.mock';
 import { NotificationRepositoryMock } from '../models/notification.mock';
 import { NotificationRepository } from '../../../app/repositories/notification.repository';
+import { TerritoryNoteRepositoryMock } from '../models/territory-note.mock';
+import { TerritoryNoteRepository } from '../../../app/repositories/territory-note.repository';
 
 export const MOCK_REPOSITORIES_PROVIDERS = [
   {
@@ -42,10 +44,10 @@ export const MOCK_REPOSITORIES_PROVIDERS = [
     provide: DesignationsProgressRepository,
     useClass: DesignationsProgressRepositoryMock,
   },
-  // {
-  //   provide: NoteRepository,
-  //   useClass: NoteDatasourceService,
-  // },
+  {
+    provide: TerritoryNoteRepository,
+    useClass: TerritoryNoteRepositoryMock,
+  },
   {
     provide: InvitationLinkRepository,
     useClass: InvitationLinkRepositoryMock,

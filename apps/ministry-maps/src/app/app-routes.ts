@@ -38,8 +38,6 @@ export const APP_ROUTES: Routes = [
   {
     path: FeatureRoutesEnum.PROFILE,
     loadChildren: () => import('./features/profile/profile-routes').then((m) => m.PROFILE_ROUTES),
-    canActivate: [authGuard],
-    data: { roles: ['*'] },
   },
   {
     path: FeatureRoutesEnum.CONGREGATION,

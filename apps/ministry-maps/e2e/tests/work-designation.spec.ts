@@ -4,6 +4,8 @@ import { WorkItemCompleteDialogPage } from '../page-objects/work-item-complete-d
 import { ConfirmDialogPage } from '../page-objects/confirm-dialog.page';
 import { HistoryDialogPage } from '../page-objects/history-dialog.page';
 import { stubWindowOpen, getOpenedUrls } from '../utils/window-open-stub.util';
+import { legacyNotebookKeys, storedNotes } from '../utils/territory-notes.util';
+import { ProfileNotesPage } from '../page-objects/profile-notes.page';
 import { DesignationStatusEnum } from '../../src/models/enums/designation-status';
 import { VisitOutcomeEnum } from '../../src/models/enums/visit-outcome';
 import { SeedApi } from '../fixtures/database.fixture';
@@ -318,8 +320,8 @@ test.describe('Work designation — completing visits', () => {
 
     await workPage.itemByAddress('Rua das Flores, 123').getByTestId('work-item-checkbox').click();
     await expect(dialog.dialog).toBeVisible();
-    await expect(dialog.dialog.locator('textarea')).toHaveCount(0);
     await dialog.nameInput.fill('Ana');
+    await page.getByTestId('work-complete-note').fill('Conversamos sobre a Bíblia, ficou interessado.');
     await dialog.submit();
 
     await expect(async () => {
@@ -350,6 +352,83 @@ test.describe('Work designation — completing visits', () => {
     await expect(historyDialogPage.rows).toContainText('Ana');
     await expect(historyDialogPage.rows).not.toContainText('Sem observações');
     await historyDialogPage.close();
+
+    // The Personal Note is kept only on this device's notebook.
+    expect((await storedNotes(page))[territoryId]?.text).toBe('Conversamos sobre a Bíblia, ficou interessado.');
+    await expect(doneRow.getByTestId('work-item-note')).toContainText('Conversamos sobre a Bíblia, ficou interessado.');
+  });
+
+  test('UC-WORK-32 — Personal Note is visible and editable directly on the work item', async ({ page, seed }) => {
+    const { territory, designation, designationId, territoryId } = seedActiveDesignation(seed);
+    await seed.write({ territories: [territory], designations: [designation] });
+
+    const workPage = new WorkPage(page);
+    const dialog = new WorkItemCompleteDialogPage(page);
+    const profileNotesPage = new ProfileNotesPage(page);
+    await workPage.goto(designationId);
+
+    const row = workPage.itemByAddress('Rua das Flores, 123');
+    await expect(row.getByTestId('work-item-note')).toContainText('Adicione uma nota pessoal sobre este território.');
+
+    await row.getByTestId('work-item-note-edit').click();
+    const noteInput = row.getByTestId('work-item-note-input');
+    await expect(noteInput).toBeFocused();
+    await noteInput.fill('Portão verde, tocar campainha');
+    await row.getByTestId('work-item-note-edit').click();
+    await expect(noteInput).toHaveCount(0);
+    await expect(row.getByTestId('work-item-note-text')).toHaveAttribute('title', 'Portão verde, tocar campainha');
+    await expect(dialog.dialog).toHaveCount(0);
+
+    await expect.poll(async () => (await storedNotes(page))[territoryId]?.text).toBe('Portão verde, tocar campainha');
+
+    // The same note stays visible in Concluir Visita and is not overwritten when the dialog is cancelled.
+    await row.getByTestId('work-item-checkbox').click();
+    await expect(dialog.dialog).toBeVisible();
+    await expect(dialog.noteInput).toHaveValue('Portão verde, tocar campainha');
+    await dialog.cancel();
+    await expect(row.getByTestId('work-item-note')).toContainText('Portão verde, tocar campainha');
+
+    // Anonymous visitor reads the same device notebook on /profile/notes without signing in.
+    await profileNotesPage.goto();
+    await expect(profileNotesPage.items).toHaveCount(1);
+    await expect(
+      profileNotesPage.itemByAddress('Rua das Flores, 123').getByTestId('profile-note-text'),
+    ).toHaveAttribute('title', 'Portão verde, tocar campainha');
+    expect(await legacyNotebookKeys(page)).toEqual([]);
+  });
+
+  test('UC-WORK-33 — Signed-in Personal Note on cold-loaded /work uses the device notebook and shows on /profile/notes', async ({
+    page,
+    seed,
+    signInAs,
+  }) => {
+    const { territory, designation, designationId, territoryId } = seedActiveDesignation(seed);
+    await seed.write({ territories: [territory], designations: [designation] });
+
+    const noteText = 'Nota do trabalho salva no caderno do aparelho';
+    const workPage = new WorkPage(page);
+    const profileNotesPage = new ProfileNotesPage(page);
+
+    await signInAs('admin');
+    await workPage.goto(designationId);
+
+    await expect(page).toHaveURL(new RegExp(`/work/${designationId}$`));
+    const row = workPage.itemByAddress('Rua das Flores, 123');
+    await expect(row).toBeVisible();
+
+    await row.getByTestId('work-item-note-edit').click();
+    await row.getByTestId('work-item-note-input').fill(noteText);
+    await row.getByTestId('work-item-note-edit').click();
+
+    await expect.poll(async () => (await storedNotes(page))[territoryId]?.text).toBe(noteText);
+    expect(await legacyNotebookKeys(page)).toEqual([]);
+
+    await profileNotesPage.goto();
+    await expect(profileNotesPage.items).toHaveCount(1);
+    await expect(
+      profileNotesPage.itemByAddress('Rua das Flores, 123').getByTestId('profile-note-text'),
+    ).toHaveAttribute('title', noteText);
+    expect(await legacyNotebookKeys(page)).toEqual([]);
   });
 });
 
@@ -438,7 +517,8 @@ test.describe('Work designation — cancel, edit, undo', () => {
     await expect(dialog.dialog.getByText('Editar Visita')).toBeVisible();
     await expect(dialog.submitButton).toHaveText('Atualizar');
 
-    await expect(dialog.dialog.locator('textarea')).toHaveCount(0);
+    // The only textarea is the Personal Note, which never reaches Firestore.
+    await expect(dialog.dialog.locator('textarea')).toHaveCount(1);
     await dialog.selectOutcome('Ninguém atendeu');
     await dialog.submit();
 
@@ -683,28 +763,64 @@ test.describe('Work designation — conditional affordances', () => {
 
 test.describe('Work designation progress tracking', () => {
   test('UC-WORK-25 — Completing a visit writes its outcome to header progress', async ({ page, seed, db }) => {
-    const header = seed.factories.buildDesignationsHeader({ id: 'work-progress-complete', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser, status: DesignationsHeaderStatusEnum.IN_PROGRESS });
-    const { territory, designation, designationId, territoryId } = seedActiveDesignation(seed, { designation: { designationHeaderId: header.id } });
-    await seed.write({ territories: [territory], designations: [designation], designationsHeaders: [header], designationsProgress: [seed.factories.buildDesignationsProgress({
-      headerId: header.id, congregationId: seed.ids.congregation,
-      designations: { [designationId]: { territoriesTotal: 1, createdAt: designation.createdAt, expiresAt: designation.expiresAt } },
-    })] });
+    const header = seed.factories.buildDesignationsHeader({
+      id: 'work-progress-complete',
+      congregationId: seed.ids.congregation,
+      createdBy: seed.ids.adminUser,
+      status: DesignationsHeaderStatusEnum.IN_PROGRESS,
+    });
+    const { territory, designation, designationId, territoryId } = seedActiveDesignation(seed, {
+      designation: { designationHeaderId: header.id },
+    });
+    await seed.write({
+      territories: [territory],
+      designations: [designation],
+      designationsHeaders: [header],
+      designationsProgress: [
+        seed.factories.buildDesignationsProgress({
+          headerId: header.id,
+          congregationId: seed.ids.congregation,
+          designations: {
+            [designationId]: {
+              territoriesTotal: 1,
+              createdAt: designation.createdAt,
+              expiresAt: designation.expiresAt,
+            },
+          },
+        }),
+      ],
+    });
     const work = new WorkPage(page);
     const dialog = new WorkItemCompleteDialogPage(page);
     await work.goto(designationId);
     await work.itemByAddress(territory.address).getByTestId('work-item-checkbox').click();
     await dialog.submit();
-    await expect.poll(async () => {
-      const snapshot = await db.firestore.collection(db.collections.designations_header).doc(header.id).collection('progress').doc('summary').get();
-      return snapshot.data()?.['territories']?.[`${designationId}_${territoryId}`]?.['outcome'];
-    }).toBe(VisitOutcomeEnum.SPOKE);
+    await expect
+      .poll(async () => {
+        const snapshot = await db.firestore
+          .collection(db.collections.designations_header)
+          .doc(header.id)
+          .collection('progress')
+          .doc('summary')
+          .get();
+        return snapshot.data()?.['territories']?.[`${designationId}_${territoryId}`]?.['outcome'];
+      })
+      .toBe(VisitOutcomeEnum.SPOKE);
   });
 
   test('UC-WORK-26 — Editing a visit overwrites its progress outcome', async ({ page, seed, db }) => {
-    const header = seed.factories.buildDesignationsHeader({ id: 'work-progress-edit', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser });
+    const header = seed.factories.buildDesignationsHeader({
+      id: 'work-progress-edit',
+      congregationId: seed.ids.congregation,
+      createdBy: seed.ids.adminUser,
+    });
     const { territory, designationId, territoryId } = seedActiveDesignation(seed);
     const history = seed.factories.buildVisitHistory({ visitOutcome: VisitOutcomeEnum.SPOKE });
-    const doneTerritory = seed.factories.buildDesignationTerritory({ ...territory, status: DesignationStatusEnum.DONE, history: [history] });
+    const doneTerritory = seed.factories.buildDesignationTerritory({
+      ...territory,
+      status: DesignationStatusEnum.DONE,
+      history: [history],
+    });
     const designation = seed.factories.buildDesignation({
       id: designationId,
       congregationId: seed.ids.congregation,
@@ -712,28 +828,64 @@ test.describe('Work designation progress tracking', () => {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       territories: [doneTerritory],
     });
-    await seed.write({ territories: [{ ...territory, history: [history] }], designations: [designation], designationsHeaders: [header], designationsProgress: [seed.factories.buildDesignationsProgress({
-      headerId: header.id, congregationId: seed.ids.congregation,
-      designations: { [designationId]: { territoriesTotal: 1, createdAt: designation.createdAt, expiresAt: designation.expiresAt } },
-      territories: { [`${designationId}_${territoryId}`]: { designationId, territoryId, outcome: VisitOutcomeEnum.SPOKE, completedAt: history.date } },
-    })] });
+    await seed.write({
+      territories: [{ ...territory, history: [history] }],
+      designations: [designation],
+      designationsHeaders: [header],
+      designationsProgress: [
+        seed.factories.buildDesignationsProgress({
+          headerId: header.id,
+          congregationId: seed.ids.congregation,
+          designations: {
+            [designationId]: {
+              territoriesTotal: 1,
+              createdAt: designation.createdAt,
+              expiresAt: designation.expiresAt,
+            },
+          },
+          territories: {
+            [`${designationId}_${territoryId}`]: {
+              designationId,
+              territoryId,
+              outcome: VisitOutcomeEnum.SPOKE,
+              completedAt: history.date,
+            },
+          },
+        }),
+      ],
+    });
     const work = new WorkPage(page);
     const dialog = new WorkItemCompleteDialogPage(page);
     await work.goto(designationId);
     await work.completedList.getByTestId('work-item-edit').click();
     await dialog.selectOutcome('Ninguém atendeu');
     await dialog.submit();
-    await expect.poll(async () => {
-      const snapshot = await db.firestore.collection(db.collections.designations_header).doc(header.id).collection('progress').doc('summary').get();
-      return snapshot.data()?.['territories']?.[`${designationId}_${territoryId}`]?.['outcome'];
-    }).toBe(VisitOutcomeEnum.NOT_ANSWERED);
+    await expect
+      .poll(async () => {
+        const snapshot = await db.firestore
+          .collection(db.collections.designations_header)
+          .doc(header.id)
+          .collection('progress')
+          .doc('summary')
+          .get();
+        return snapshot.data()?.['territories']?.[`${designationId}_${territoryId}`]?.['outcome'];
+      })
+      .toBe(VisitOutcomeEnum.NOT_ANSWERED);
   });
 
   test('UC-WORK-27 — Undo removes the territory progress entry', async ({ page, seed, db }) => {
-    const header = seed.factories.buildDesignationsHeader({ id: 'work-progress-undo', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser });
+    const header = seed.factories.buildDesignationsHeader({
+      id: 'work-progress-undo',
+      congregationId: seed.ids.congregation,
+      createdBy: seed.ids.adminUser,
+    });
     const { territory, designationId, territoryId } = seedActiveDesignation(seed);
     const history = seed.factories.buildVisitHistory({ visitOutcome: VisitOutcomeEnum.SPOKE });
-    const doneTerritory = seed.factories.buildDesignationTerritory({ ...territory, status: DesignationStatusEnum.DONE, history: [history] });
+    const doneTerritory = seed.factories.buildDesignationTerritory({
+      ...territory,
+      status: DesignationStatusEnum.DONE,
+      history: [history],
+    });
     const designation = seed.factories.buildDesignation({
       id: designationId,
       congregationId: seed.ids.congregation,
@@ -741,27 +893,62 @@ test.describe('Work designation progress tracking', () => {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       territories: [doneTerritory],
     });
-    await seed.write({ territories: [{ ...territory, history: [history] }], designations: [designation], designationsHeaders: [header], designationsProgress: [seed.factories.buildDesignationsProgress({
-      headerId: header.id, congregationId: seed.ids.congregation,
-      designations: { [designationId]: { territoriesTotal: 1, createdAt: designation.createdAt, expiresAt: designation.expiresAt } },
-      territories: { [`${designationId}_${territoryId}`]: { designationId, territoryId, outcome: VisitOutcomeEnum.SPOKE, completedAt: history.date } },
-    })] });
+    await seed.write({
+      territories: [{ ...territory, history: [history] }],
+      designations: [designation],
+      designationsHeaders: [header],
+      designationsProgress: [
+        seed.factories.buildDesignationsProgress({
+          headerId: header.id,
+          congregationId: seed.ids.congregation,
+          designations: {
+            [designationId]: {
+              territoriesTotal: 1,
+              createdAt: designation.createdAt,
+              expiresAt: designation.expiresAt,
+            },
+          },
+          territories: {
+            [`${designationId}_${territoryId}`]: {
+              designationId,
+              territoryId,
+              outcome: VisitOutcomeEnum.SPOKE,
+              completedAt: history.date,
+            },
+          },
+        }),
+      ],
+    });
     const work = new WorkPage(page);
     const confirm = new ConfirmDialogPage(page);
     await work.goto(designationId);
     await work.completedList.getByTestId('work-item-undo').click();
     await confirm.confirm();
-    await expect.poll(async () => {
-      const snapshot = await db.firestore.collection(db.collections.designations_header).doc(header.id).collection('progress').doc('summary').get();
-      return Object.hasOwn(snapshot.data()?.['territories'] ?? {}, `${designationId}_${territoryId}`);
-    }).toBe(false);
+    await expect
+      .poll(async () => {
+        const snapshot = await db.firestore
+          .collection(db.collections.designations_header)
+          .doc(header.id)
+          .collection('progress')
+          .doc('summary')
+          .get();
+        return Object.hasOwn(snapshot.data()?.['territories'] ?? {}, `${designationId}_${territoryId}`);
+      })
+      .toBe(false);
   });
 
-  test('UC-WORK-28 — A legacy designation without a header completes without progress writes or alert', async ({ page, seed, db }) => {
+  test('UC-WORK-28 — A legacy designation without a header completes without progress writes or alert', async ({
+    page,
+    seed,
+    db,
+  }) => {
     const { territory, designation, designationId } = seedActiveDesignation(seed);
     await seed.write({ territories: [territory], designations: [designation] });
     const alerts: string[] = [];
-    page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.dismiss(); });
+    page.on('dialog', async (dialog) => {
+      alerts.push(dialog.message());
+      await dialog.dismiss();
+    });
     const work = new WorkPage(page);
     await work.goto(designationId);
     await work.itemByAddress(territory.address).getByTestId('work-item-checkbox').click();
@@ -772,19 +959,34 @@ test.describe('Work designation progress tracking', () => {
   });
 
   test('UC-WORK-29 — Missing legacy header progress does not alert the publisher', async ({ page, seed, db }) => {
-    const header = seed.factories.buildDesignationsHeader({ id: 'work-progress-missing', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser });
+    const header = seed.factories.buildDesignationsHeader({
+      id: 'work-progress-missing',
+      congregationId: seed.ids.congregation,
+      createdBy: seed.ids.adminUser,
+    });
     const { territory, designation: original, designationId } = seedActiveDesignation(seed);
     const designation = { ...original, designationHeaderId: header.id };
     await seed.write({ territories: [territory], designations: [designation], designationsHeaders: [header] });
     const alerts: string[] = [];
-    page.on('dialog', async (dialog) => { alerts.push(dialog.message()); await dialog.dismiss(); });
+    page.on('dialog', async (dialog) => {
+      alerts.push(dialog.message());
+      await dialog.dismiss();
+    });
     const work = new WorkPage(page);
     await work.goto(designationId);
     await work.itemByAddress(territory.address).getByTestId('work-item-checkbox').click();
     await new WorkItemCompleteDialogPage(page).submit();
     await expect(work.completedHeading).toBeVisible();
     expect(alerts).toEqual([]);
-    expect(await db.firestore.collection(db.collections.designations_header).doc(header.id).collection('progress').doc('summary').get().then((snapshot) => snapshot.exists)).toBe(false);
+    expect(
+      await db.firestore
+        .collection(db.collections.designations_header)
+        .doc(header.id)
+        .collection('progress')
+        .doc('summary')
+        .get()
+        .then((snapshot) => snapshot.exists),
+    ).toBe(false);
   });
 });
 
@@ -1039,38 +1241,5 @@ test.describe('Work designation — completion state', () => {
       expect(doc?.['note']).toBe('Nota Atualizada');
       expect(doc?.['positionIndex']).toBe(5);
     }).toPass();
-  });
-});
-
-// ─── Defect: missing history crashes read ────────────────────────────────────
-// UC-WORK-04 MUST be the LAST test — it leaves a broken observable.
-
-test.describe('Work designation — missing history crash', () => {
-  test('UC-WORK-04 — Missing history crashes read (⚠ defect)', async ({ page, seed, db }) => {
-    const designationId = `d-crash-${Math.random().toString(36).slice(2, 8)}`;
-
-    // Seed designation WITHOUT history override → buildDesignationTerritory defaults
-    // don't include history key, triggering the crash
-    const designation = seed.factories.buildDesignation({
-      id: designationId,
-      congregationId: seed.ids.congregation,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      territories: [
-        seed.factories.buildDesignationTerritory({
-          congregationId: seed.ids.congregation,
-        }),
-      ],
-    });
-
-    await seed.write({ designations: [designation] });
-
-    const workPage = new WorkPage(page);
-    await workPage.goto(designationId);
-
-    // Loading stays visible — the observable errors out before isLoading can be set to false
-    await expect(workPage.loading).toBeVisible({ timeout: 5000 });
-    expect((await db.getDoc(db.collections.designations, designationId))?.['territories'][0].status).toBe(
-      DesignationStatusEnum.PENDING,
-    );
   });
 });

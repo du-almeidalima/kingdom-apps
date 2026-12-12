@@ -1,0 +1,48 @@
+@use 'libs/common-ui/src/lib/styles/abstract/variables';
+
+// The caller gives the host its 3-column grid (`subgrid` in row details, plain grid on profile and work items).
+.territory-personal-note__icon {
+  place-self: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--kui-color-text-muted, #{variables.$grey-100});
+}
+
+.territory-personal-note__text {
+  margin: 0;
+  color: var(--kui-color-text, #{variables.$text});
+  // Keeps the note's line breaks; the full text stays reachable through the title tooltip.
+  white-space: pre-line;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  text-overflow: ellipsis;
+  // The card disables text selection for tap-and-hold drag; notes stay selectable.
+  user-select: text;
+
+  &--placeholder {
+    color: var(--kui-color-text-muted, #{variables.$text-medium});
+  }
+}
+
+// Element selector outranks lib-input's 1.6rem rule regardless of component style order; same size as .t-caption on text.
+textarea.territory-personal-note__note-input {
+  font-size: 1.2rem;
+  font-family: inherit;
+  line-height: inherit;
+  color: var(--kui-color-text, #{variables.$text});
+
+  // The grid stretches it to the content column, so only the height follows the text.
+  field-sizing: content;
+  width: 100%;
+  // Manual resize is vertical only and capped at ten lines of text plus padding and border; longer notes scroll.
+  max-block-size: calc(10lh + 2 * #{variables.$control-padding} + 2px);
+  resize: vertical;
+  user-select: text;
+}
+
+.territory-personal-note__note-edit {
+  justify-self: end;
+  color: var(--kui-color-text, #{variables.$text});
+}

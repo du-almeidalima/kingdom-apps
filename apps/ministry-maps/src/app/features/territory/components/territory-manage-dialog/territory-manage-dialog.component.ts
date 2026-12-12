@@ -118,7 +118,11 @@ type TerritoryForm = {
             id="note"
             class="resize-y"
             autocomplete="off"
+            aria-describedby="territory-note-hint"
           ></textarea>
+          <p id="territory-note-hint" class="t-caption mt-1" data-testid="territory-note-hint">
+            Não inclua dados pessoais dos moradores (como nomes, telefones ou informações de saúde).
+          </p>
         </lib-form-field>
         <!-- Google Maps Link-->
         <lib-form-field class="mt-5">

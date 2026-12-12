@@ -31,7 +31,7 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
     congregationId: seed.ids.congregation,
     city: 'São Paulo',
     address: 'Rua do Feedback, 77 - Bela Vista',
-    note: 'Casa com portão azul.', // non-empty note REQUIRED — badges only render with a note (UC-TERR-27)
+    note: 'Casa com portão azul.',
     history: [],
   });
   const designation = seed.factories.buildDesignation({
@@ -46,7 +46,7 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
         city: 'São Paulo',
         address: 'Rua do Feedback, 77 - Bela Vista',
         note: territory.note,
-        history: [], // REQUIRED (UC-WORK-04)
+        history: [],
       }),
     ],
   });
@@ -103,7 +103,7 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
   const territoriesPage = new TerritoriesPage(page);
   await territoriesPage.goto();
 
-  // UC-TERR-26: Revisita badge (note is non-empty → UC-TERR-27).
+  // UC-TERR-26: Revisita badge.
   const row = territoriesPage.territoryByAddress('Rua do Feedback, 77 - Bela Vista');
   const revisitBadge = row.getByTestId('territory-alert-badge').filter({ hasText: 'Revisita' });
   await expect(revisitBadge).toBeVisible();
@@ -117,7 +117,7 @@ test('J-02 — Visit feedback loop to elder: history, badge and statistics recon
   await expect(historyDialog.dialog).toBeVisible();
   await expect(historyDialog.rows).toHaveCount(1);
   await expect(historyDialog.dialog.getByText('Revisita')).toBeVisible();
-  // Footer carries the publisher name (date format is locale-dependent; assert the name).
+  // Row title carries the publisher name (date format is locale-dependent; assert the name).
   await expect(historyDialog.dialog.getByText('Ana', { exact: true })).toBeVisible();
   await historyDialog.close();
 

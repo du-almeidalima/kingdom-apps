@@ -7,6 +7,8 @@ import {
   documentId,
   getDoc,
   getDocs,
+  getDocsFromCache,
+  getDocsFromServer,
   limit,
   orderBy,
   query,
@@ -169,6 +171,36 @@ export class FirebaseTerritoryDatasourceService implements TerritoryRepository, 
         return combineLatest(territories$);
       }),
     );
+  }
+
+  getByIds(ids: string[]): Observable<Territory[]> {
+    return this.getByIdsFromSource(ids, 'server');
+  }
+
+  getByIdsFromCache(ids: string[]): Observable<Territory[]> {
+    return this.getByIdsFromSource(ids, 'cache');
+  }
+
+  /** Firestore `in` queries take at most 10 ids, so the ids are queried in batches. */
+  private getByIdsFromSource(ids: string[], source: 'cache' | 'server'): Observable<Territory[]> {
+    const batches: string[][] = [];
+
+    for (let i = 0; i < ids.length; i += 10) {
+      batches.push(ids.slice(i, i + 10));
+    }
+
+    if (!batches.length) {
+      return of([]);
+    }
+
+    return forkJoin(
+      batches.map((batch) => {
+        const q = query(this.territoriesCollection, where(documentId(), 'in', batch));
+        const batchSnapshot = source === 'cache' ? getDocsFromCache(q) : getDocsFromServer(q);
+
+        return from(batchSnapshot).pipe(map((snapshot) => snapshot.docs.map((ts) => ts.data())));
+      }),
+    ).pipe(map((batchesResult) => batchesResult.flat()));
   }
 
   add(territory: Omit<Territory, 'id'>) {

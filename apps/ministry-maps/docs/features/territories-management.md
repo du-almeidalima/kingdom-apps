@@ -57,6 +57,17 @@ pt-BR ↔ English vocabulary is in [`../domain/glossary.md`](../domain/glossary.
 - **Expected persistence:** `db.getDoc(db.collections.congregations, id)` has `cities: []`; `db.getCollectionDocs(db.collections.territories)` is empty
 - **Priority:** P1 · **Gaps:** resolved via `CityLocatorService` fallback
 
+#### UC-TERR-38 — Row summary shows address, city only under "Todas", Observação, badges and last visit
+
+- **Actor:** Admin
+- **Route:** `/territories`
+- **Preconditions (seed):** default baseline (`seed-territory-3`: city `São Paulo`, address `Rua Harmonia, 300 - Vila Madalena`, `note` `Prédio com portaria, falar com o porteiro.`, `isBibleStudent: true`, `lastVisit` `2024-03-12`)
+- **Steps:** 1. open `/territories` and select `São Paulo` → 2. select `Todas`
+- **Expected UI:** each `territory-list-item` has a 3-column subgrid layout (icon | content | actions) and no lateral indicator bar or drag handle. The content column shows: (1) address with people count `, N pessoa(s)` when `peopleQuantity` is set, plus the `city` appended as ` - <city>` in muted text at address size (`showCity`) only while `Todas` is selected; (2) the shared `note` (`Observação`) as `Notas: <note>` (`t-caption`) below the address when non-empty, with alert badges in a row below it (UC-TERR-27); (3) `Última visita: dd/MM/yyyy` with the latest `recentHistory` outcome icon when `lastVisit` is set (omitted when `lastVisit` is null/undefined). The right column stacks the ⋮ menu button above the expand/collapse chevron
+- **Expected persistence:** `db.getDoc(db.collections.territories, 'seed-territory-3').city === 'São Paulo'` (display choice only; no write)
+- **Edge cases:** empty `note` omits the `Notas:` line, and when all badges are empty too `.territory-list-item__notes` is omitted; a territory without `recentHistory` shows no outcome icon even when `lastVisit` is present
+- **Priority:** P1 · **Gaps:** none
+
 ### Search
 
 #### UC-TERR-05 — Multi-word search AND-matches across `address` and `note`
@@ -170,7 +181,7 @@ pt-BR ↔ English vocabulary is in [`../domain/glossary.md`](../domain/glossary.
 - **Route:** `/territories`
 - **Preconditions (seed):** default baseline
 - **Steps:** 1. click the floating "+" button (`title="Adicionar Território"`) → 2. observe the `Endereço` field is empty → 3. clear/leave it empty
-- **Expected UI:** dialog title `Adicionar Território`; submit button (`Adicionar`) is `disabled` while `Endereço` is empty (the only field with no default value and `Validators.required`); typing any address enables it
+- **Expected UI:** dialog title `Adicionar Território`; submit button (`Adicionar`) is `disabled` while `Endereço` is empty (the only field with no default value and `Validators.required`); typing any address enables it. Under the `Observação` textarea (`#note`) a caption (`territory-note-hint`, `t-caption`, linked via `aria-describedby="territory-note-hint"`) reads `Não inclua dados pessoais dos moradores (como nomes, telefones ou informações de saúde).`
 - **Expected persistence:** N/A — no document is written while invalid
 - **Edge cases:** `Cidade`, `Ícone` and `Quantidade de pessoas` all ship with non-empty defaults (`cities[0]`, `m`, `1`), so in practice only `Endereço` gates the button on a fresh form
 - **Priority:** P0 · **Gaps:** no `data-testid`s on the manage-dialog form fields (rely on `#territory-address`, label text)
@@ -214,7 +225,7 @@ pt-BR ↔ English vocabulary is in [`../domain/glossary.md`](../domain/glossary.
 - **Route:** `/territories`
 - **Preconditions (seed):** default baseline
 - **Steps:** 1. click "+" (create) → observe → 2. cancel → 3. open the menu on `seed-territory-1` → `Editar` (edit) → observe
-- **Expected UI:** create: title `Adicionar Território`, submit button text `Adicionar`; edit: title `Editar Território`, submit button text `Salvar`; both share `Cancelar`
+- **Expected UI:** create: title `Adicionar Território`, submit button text `Adicionar`; edit: title `Editar Território`, submit button text `Salvar`; both share `Cancelar` and show the `Observação` personal-data caption (`territory-note-hint`, `aria-describedby` on `#note`)
 - **Expected persistence:** N/A (pure UI)
 - **Edge cases:** the spinner shown while `isSubmitting` replaces the label text in both modes, so a slow submit briefly hides `Adicionar`/`Salvar`
 - **Priority:** P2 · **Gaps:** none
@@ -245,29 +256,40 @@ pt-BR ↔ English vocabulary is in [`../domain/glossary.md`](../domain/glossary.
 - **Edge cases:** clicking `Cancelar` closes the dialog with no request sent and the territory remains
 - **Priority:** P0 · **Gaps:** `⚠ suspected defect` — orphaned `history` subcollection after delete; test should assert the subcollection **survives** (reality), not that it is cleaned up
 
-### Drag-and-drop reorder
+### Manual reordering (drag-and-drop)
 
-#### UC-TERR-21 — Reordering persists `positionIndex` via a batched transaction
+#### UC-TERR-21 — Dragging the row reorders it and persists `positionIndex` via a batched transaction
 
 - **Actor:** Admin
 - **Route:** `/territories`
 - **Preconditions (seed):** default baseline, city `São Paulo` selected, sort `Ordem de Cadastro` (default) — required for drag to be enabled
-- **Steps:** 1. drag `Rua das Acácias, 45 - Pinheiros` (index 0) below `Rua Harmonia, 300 - Vila Madalena` (index 2) using a mouse-based sequence (`hover` → `mouse.down()` → several `mouse.move()` steps → `mouse.up()`; native HTML5 drag events are not dispatched by Playwright and CDK drag-drop does not use them)
-- **Expected UI:** the list re-renders immediately with the new order (optimistic local update)
-- **Expected persistence:** `moveItemInArray` recomputes `positionIndex` for every item by its new array index, but `handleTerritoryDrop` only sends the ones whose index actually changed to `batchUpdate` (a `runTransaction`); assert `db.getDoc(db.collections.territories,'seed-territory-1').positionIndex === 2` and `.../seed-territory-3').positionIndex === 0` after the swap
-- **Edge cases:** dropping on the same index (`previousIndex === currentIndex`) is a no-op, no write occurs
-- **Priority:** P1 · **Gaps:** no `data-testid` on the drag handle button; requires Playwright's low-level mouse API, not `dragTo()`
+- **Steps:** 1. drag from the address of `Rua das Acácias, 45 - Pinheiros` (non-interactive area, not a button) onto `Rua Harmonia, 300 - Vila Madalena` using a mouse sequence (`hover` → `mouse.down()` → stepped `mouse.move()` → `mouse.up()` via `dragRowByMouse`; `dragTo()` does not drive CDK)
+- **Expected UI:** the whole row is draggable — there is no drag handle (`cdkDragHandle` is never rendered). Mouse start delay is `0` (`[cdkDragStartDelay]="{ touch: 400, mouse: 0 }"`); on drop the list re-renders in the new order (optimistic local update)
+- **Expected persistence:** `moveItemInArray` recomputes `positionIndex` by array index and `handleTerritoryDrop` writes only changed items via `batchUpdate`; assert `positionIndex === 0` for `seed-territory-3` and `positionIndex === 1` for `seed-territory-1` after moving index 0 below the next row (the per-city São Paulo list has 2 rows)
+- **Edge cases:** dropping at the same index (`previousIndex === currentIndex`) writes nothing
+- **Priority:** P1 · **Gaps:** requires Playwright's low-level mouse API, not `dragTo()`
 
-#### UC-TERR-22 — Drag handle is gated by city scope and sort mode
+#### UC-TERR-22 — Manual reorder is enabled only per city in "Ordem de Cadastro"
 
 - **Actor:** Admin
 - **Route:** `/territories`
 - **Preconditions (seed):** default baseline
-- **Steps:** 1. select `Todas` → observe no drag handle renders at all (`@if (selectedCity !== ALL_OPTION)`) → 2. select `São Paulo`, switch sort to `Última Visita` → observe the handle renders but is disabled
-- **Expected UI:** with `Última Visita` selected, the handle button is disabled (`[disabled]`), styled using disabled theme tokens (`currentColor`), and its `title` attribute reads exactly `Para ordernar manualmente, use a ordenação Ordem de Cadastro` (verbatim, including the source typo "ordernar"); `cdkDragDisabled`/`cdkDragHandleDisabled` are both `true`
-- **Expected persistence:** N/A (client-only gating)
-- **Edge cases:** switching back to `Ordem de Cadastro` re-enables the handle without a reload
-- **Priority:** P2 · **Gaps:** none
+- **Steps:** 1. select `São Paulo` (default `Ordem de Cadastro` sort) → 2. select `Todas` → 3. select `São Paulo` and switch sort to `Última Visita` → 4. switch sort back to `Ordem de Cadastro`
+- **Expected UI:** no drag handle exists in any state; rows carry `cdkDragDisabled` (and the `cdk-drag-disabled` class) only when `selectedCity() === ALL_OPTION` or `sortBy !== SAVED_INDEX`
+- **Expected persistence:** N/A (client-only gating — `positionIndex` values in Firestore stay untouched)
+- **Edge cases:** switching back to `Ordem de Cadastro` removes `cdk-drag-disabled` without a reload
+- **Priority:** P1 · **Gaps:** none
+
+#### UC-TERR-40 — Touch reorder requires holding past 400ms before moving; a quick swipe scrolls instead
+
+- **Actor:** Admin (touch-enabled browser context, `hasTouch: true`)
+- **Route:** `/territories`
+- **Preconditions (seed):** default baseline, city `São Paulo` selected, sort `Ordem de Cadastro`
+- **Steps:** 1. `touchstart` on the address of `Rua das Acácias, 45 - Pinheiros` and move/release within 60ms → 2. `touchstart` again, hold 500ms without moving, then move onto `Rua Harmonia, 300 - Vila Madalena` and release (CDP `Input.dispatchTouchEvent` via `touchRow`)
+- **Expected UI:** touch start delay is `400` (`[cdkDragStartDelay]="{ touch: 400, mouse: 0 }"`); moving before 400ms elapses cancels the CDK drag sequence so the list scrolls normally and the order does not change, whereas moving after 400ms starts the drag and dropping reorders the row
+- **Expected persistence:** the quick swipe leaves `positionIndex` unchanged in Firestore; the hold-and-drop updates `positionIndex` like UC-TERR-21
+- **Edge cases:** the row uses `user-select: none` to prevent text selection during a hold and calls `preventDefault()` on `contextmenu` outside buttons/fields so long-press does not open a browser menu; presses starting on inner `button`, `textarea` or `input` stop `touchstart`/`mousedown` propagation so they do not start a drag
+- **Priority:** P1 · **Gaps:** CDP touch dispatch is Chromium-only (the suite runs `chromium` only)
 
 ### Alert badges
 
@@ -280,7 +302,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 
 - **Actor:** Admin
 - **Route:** `/territories`
-- **Preconditions (seed):** default baseline (`seed-territory-3`: `isBibleStudent: true`, non-empty `note` required — see UC-TERR-27)
+- **Preconditions (seed):** default baseline (`seed-territory-3`: `isBibleStudent: true`)
 - **Steps:** 1. select `São Paulo`
 - **Expected UI:** `Rua Harmonia, 300 - Vila Madalena` shows a badge with text `Estudante` and `title="Essa pessoa é um estudante da Bíblia"`
 - **Expected persistence:** `db.getDoc(db.collections.territories,'seed-territory-3').isBibleStudent === true`
@@ -290,7 +312,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 
 - **Actor:** Admin
 - **Route:** `/territories`
-- **Preconditions (seed):** 1 territory with `note` set and `recentHistory` containing `{ visitOutcome: 2, isResolved: false }`
+- **Preconditions (seed):** 1 territory with `recentHistory` containing `{ visitOutcome: 2, isResolved: false }`
 - **Steps:** 1. open `/territories`
 - **Expected UI:** badge text `Mudou`, `title="Essa pessoa se mudou"`
 - **Expected persistence:** `db.getDoc(...).recentHistory` contains that unresolved `MOVED` entry
@@ -301,7 +323,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 
 - **Actor:** Admin
 - **Route:** `/territories`
-- **Preconditions (seed):** 1 territory with `note` set and `recentHistory` containing an unresolved `ASKED_TO_NOT_VISIT_AGAIN` (`3`) entry
+- **Preconditions (seed):** 1 territory with `recentHistory` containing an unresolved `ASKED_TO_NOT_VISIT_AGAIN` (`3`) entry
 - **Steps:** 1. open `/territories`
 - **Expected UI:** badge text `Não quer visitas`, `title="Essa pessoa disse que não quer ser visitada por uma Testemunha de Jeová"`
 - **Expected persistence:** `db.getDoc(...).recentHistory` entry has `visitOutcome === 3`
@@ -312,23 +334,23 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 
 - **Actor:** Admin
 - **Route:** `/territories`
-- **Preconditions (seed):** default baseline (`seed-territory-3` has a `recentHistory` entry `{ visitOutcome: 0, isRevisit: true }`, plus its own non-empty `note`)
+- **Preconditions (seed):** default baseline (`seed-territory-3` has a `recentHistory` entry `{ visitOutcome: 0, isRevisit: true }`)
 - **Steps:** 1. select `São Paulo`
 - **Expected UI:** `Rua Harmonia, 300 - Vila Madalena` shows badge `Revisita`, `title="Essa pessoa foi marcada como revisita recentemente"` (alongside `Estudante`, since both conditions hold)
 - **Expected persistence:** `db.getDoc(...,'seed-territory-3').recentHistory` has an entry with `isRevisit: true`
 - **Edge cases:** unlike the moved/stop-visiting checks, `hasRecentRevisit` does **not** look at `isResolved` at all — only the `isRevisit` boolean matters
 - **Priority:** P1 · **Gaps:** none
 
-#### UC-TERR-27 — ⚠ Alert badges only render when `note` is non-empty
+#### UC-TERR-27 — Alert badges render below `Notas:` regardless of `note`
 
 - **Actor:** Admin
 - **Route:** `/territories`
-- **Preconditions (seed):** 1 territory with `note: ''`, `isBibleStudent: true`, and `recentHistory` containing an unresolved `MOVED` entry
-- **Steps:** 1. open `/territories`
-- **Expected UI:** **no** badge renders at all — `territory-list-item.component.ts` wraps the entire `.territory-list-item__notes` block (which contains every badge) in `@if (territory.note)`; with an empty note, `Estudante` and `Mudou` are computed (`isBibleStudent`/`hasRecentlyMoved` are `true`) but never shown, and the menu's alert-resolution actions (`Mudou`, `Revisita`, `Não Visitar`) still appear since those live outside the note block
-- **Expected persistence:** `db.getDoc(...).note === ''`, `.isBibleStudent === true`, `.recentHistory` has the unresolved `MOVED` entry — persisted state has the alert, UI does not show it
-- **Edge cases:** setting any non-empty `note` (even a single space-free character) immediately reveals all applicable badges without touching the alert data
-- **Priority:** P1 · **Gaps:** `⚠ suspected defect`, already tracked in [`data-model.md §4.4`](../domain/data-model.md#44-alerts-depend-on-note); test today must assert badges are **absent** despite qualifying data, and seed a non-empty `note` for every other badge UC in this document
+- **Preconditions (seed):** 1 territory with `note: ''`, `isBibleStudent: true`, and `recentHistory` containing an unresolved `MOVED` entry (enable `Territórios que Mudaram` so the row is listed — UC-TERR-10)
+- **Steps:** 1. open `/territories` and apply that filter → observe `.territory-list-item__badges`
+- **Expected UI:** `Mudou` and `Estudante` badges (`data-testid="territory-alert-badge"`) render visibly in `.territory-list-item__badges` below the address, even with `note` empty and `Notas:` omitted; when `note` is non-empty the badges row sits below `<span class="t-caption">Notas: {{ note }}</span>`
+- **Expected persistence:** `db.getDoc(...).note === ''`, `.isBibleStudent === true`, `.recentHistory` has the unresolved `MOVED` entry
+- **Edge cases:** when both `note` and all badges are empty `.territory-list-item__notes` is omitted; the ⋮ menu's alert-resolution items (`Mudou`, `Revisita`, `Não Visitar`) are computed independently of `note`
+- **Priority:** P1 · **Gaps:** none
 
 ### Visit-history dialog
 
@@ -338,7 +360,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 - **Route:** `/territories`
 - **Preconditions (seed):** default baseline (`seed-territory-1`: 2 history docs, `REVISIT` 2024-03-10 and `SPOKE` 2024-02-20)
 - **Steps:** 1. open the menu on `seed-territory-1` → `Histórico`
-- **Expected UI:** dialog title `Histórico de Visitas`; each row shows the outcome, optional `Revisita` badge, publisher name (if provided), and date. It shows neither legacy visit text nor a placeholder for it. The footer button is `Fechar`. `handleOpenHistory` calls `TerritoryRepository.getTerritoryVisitHistory(id)`, which reads **every** doc in `territories/{id}/history` with **no** `limit` and **no** `orderBy`, then `.reverse()`s the resulting array client-side — it does **not** read `recentHistory` and is **not** capped at 5
+- **Expected UI:** dialog title `Histórico de Visitas` (shared `HistoryDialogComponent`, also used by `/territories/assign` and `/work/:id`); each row is laid out horizontally as outcome icon on the left, title (`history.name`, falling back to `Sem nome` when empty/missing) over subtitle (visit `date | date`), and the optional `Revisita` badge on the right. The footer button is `Fechar`. `handleOpenHistory` calls `TerritoryRepository.getTerritoryVisitHistory(id)`, which reads **every** doc in `territories/{id}/history` with **no** `limit` and **no** `orderBy`, then `.reverse()`s the resulting array client-side — it does **not** read `recentHistory` and is **not** capped at 5
 - **Expected persistence:** `db.getSubcollectionDocs(db.collections.territories, 'seed-territory-1', db.historySubcollection)` returns exactly 2 docs; assert the dialog shows both, not a subset
 - **Edge cases:** because Firestore does not guarantee document order without an explicit `orderBy`, the displayed row order is not contractually chronological — a test asserting a specific row order is asserting incidental behaviour, not a guarantee
 - **Priority:** P1 · **Gaps:** `⚠ suspected defect` — no `orderBy('date')`/`limit(5)` on the query; contrast with `/work/:id`'s history dialog, which renders the designation-embedded `history` array instead (see `data-model.md §4.2`)
@@ -462,6 +484,26 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 - **Edge cases:** a signed-in `PUBLISHER` hitting `/territories` is redirected to `/welcome`, not `/login` — do not conflate the two redirects
 - **Priority:** P0 · **Gaps:** none — already exercised by the existing spec; do not duplicate the exact same assertion in a new spec file, extend it instead
 
+### Expand/collapse and Personal Note
+
+#### UC-TERR-39 — Every row has a chevron; expanded details show the Personal Note and (with visits) Histórico de visitas
+
+- **Actor:** any role that reaches the page
+- **Route:** `/territories`
+- **Preconditions:** none; Personal Notes are read from the device's notebook (`TerritoryNotesBO`, `ministry-maps.territory-notes`) only once a row is first expanded
+- **Steps:** 1. open `/territories` → 2. click `territory-expand` on a row → 3. click `territory-note-edit` to edit and type, or click `territory-history`
+- **Expected UI:**
+  - Every row renders the chevron below its ⋮ menu button (`data-testid="territory-expand"`, `aria-expanded`, `title` `Mostrar detalhes` / `Ocultar detalhes`), even when the territory has no Personal Note and no visits.
+  - Details live in the shared `TerritoryDetailsComponent` (also used by `/territories/assign`), spanning all 3 columns with `grid-template-columns: subgrid`, so each detail row aligns to the territory icon, content and action columns (`.territory-details__row` subgrid).
+  - The Personal Note row (`territory-note`: `note-2` icon, note text or placeholder, pencil `territory-note-edit` titled `Editar nota`/`Concluir edição`) is always present in details. Saved note text keeps its line breaks (`white-space: pre-line`), truncates to 4 lines with ellipsis (`-webkit-line-clamp: 4` on a `-webkit-box`) and carries the full text (with line breaks) in its `title` attribute. When the territory has no Personal Note, it shows the muted placeholder `Adicione uma nota pessoal sobre este território.`
+  - The `Histórico de visitas` row (`territory-history`: `time-17` icon, label, right chevron) renders only when `recentHistory` is non-empty; a divider border separates consecutive detail rows.
+  - Personal Note lazy loading: `TerritoryDetailsComponent` wraps `<kingdom-apps-territory-personal-note>` (`TerritoryPersonalNoteComponent`) in `@defer (when expanded(); prefetch on idle)` and never injects `TerritoryNotesBO` itself. Until the first expand, `TerritoryPersonalNoteComponent` is not instantiated and `TerritoryNotesBO` does not run `reloadNotes()` (nothing reads the notebook from localStorage). `prefetch on idle` fetches the chunk ahead of time without instantiating anything. The `@defer (when …)` swap is one-time, so collapsing afterwards hides the row via the `collapsible` animation (`block-size: 0`, `content-visibility: hidden`) without destroying it.
+  - Clicking the pencil turns the text/placeholder into a focused textarea (`territory-note-input`, `aria-label="Minhas notas"`, `field-sizing: content`, ten-line `max-block-size`, vertical-only resize `resize: vertical`); clicking `Concluir edição` shows the text or placeholder again.
+  - Clicking `Histórico de visitas` emits the row's `history` output to the page's `handleOpenHistory` (loads the full `history` subcollection via `getTerritoryVisitHistory` and opens `HistoryDialogComponent` — UC-TERR-28); `Histórico` also remains in the ⋮ menu (UC-TERR-29).
+- **Expected persistence:** the Personal Note is saved in device-local notebook storage one second after the last keystroke (`AUTOSAVE_DEBOUNCE_MS`), never written to Firestore (`note` and any `personalNote` field on the Territory doc stay untouched), and is shown again after a reload once the row is re-expanded. Saving an empty text removes it. Collapsing resets `isEditingNote` so re-expanding shows text rather than an open editor (text typed inside the debounce window is still saved by `noteControl`).
+- **Edge cases:** a territory with no visits renders no `territory-history` row inside details (its visit history remains reachable via `Histórico` in the ⋮ menu); placeholder text has no `title` tooltip; `data-testid` prefix defaults to `territory` while `/territories/assign` passes `assign-territory` so its selectors stay `assign-territory-*`
+- **Priority:** P1 · **Gaps:** none
+
 ## Testability gaps (summary)
 
 - Only 4 `data-testid`s exist for this whole screen (`territories-heading`, `territories-list`,
@@ -469,7 +511,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
   the search input must be selected by pt-BR text/role.
 - No `data-testid` on: the sort/filter trigger button and its badge, the overflow-menu `⋮` trigger,
   the list-item `⋮` trigger and its menu items (`Editar`/`Histórico`/`Mudou`/
-  `Revisita`/`Não Visitar`/`Apagar`), the drag handle, the FAB, and every field in the create/edit,
+  `Revisita`/`Não Visitar`/`Apagar`), the FAB, and every field in the create/edit,
   delete, move-alert, generic-alert and history dialogs.
 - Native/browser obstacles: CSV export uses a synthetic `<a download>` + `URL.createObjectURL` click,
   requiring `page.waitForEvent('download')`; drag-and-drop uses Angular CDK's pointer-event-based
@@ -482,7 +524,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 - Documented current-behaviour-vs-defect items (see corresponding entries for the assertion to make today):
   ~~UC-TERR-04 (empty-congregation filter throws)~~ — **resolved** (falls back to `ALL_OPTION`), UC-TERR-12 (badge miscounts on fresh load), UC-TERR-16
   (bible-instructor cleared on re-check), UC-TERR-20 (orphaned `history` subcollection after delete),
-  UC-TERR-27 (badges gated by `note`, already tracked in `data-model.md`), UC-TERR-28 (history dialog reads
+  UC-TERR-28 (history dialog reads
   the unordered full subcollection, not `recentHistory`), UC-TERR-31 (alert resolution truncation —
   **fixed 2026-08**), UC-TERR-33 (no maps affordance on this screen).
 
@@ -509,6 +551,8 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
 - `libs/common-ui/src/lib/components/sort-filter/sort-filter-dialog/sort-filter-dialog.component.html`
 - `libs/common-ui/src/lib/components/sort-filter/types/sort-filter.model.ts`
 - `apps/ministry-maps/src/app/features/territory/components/territory-checkbox/territory-checkbox.component.ts`
+- `apps/ministry-maps/src/app/features/territory/components/territory-details/territory-details.component.ts`
+- `apps/ministry-maps/src/app/features/territory/components/territory-personal-note/territory-personal-note.component.ts`
 - `apps/ministry-maps/src/app/shared/utils/open-google-maps.ts`
 - `apps/ministry-maps/src/models/territory.ts`, `src/models/territory-visit-history.ts`, `src/models/enums/visit-outcome.ts`
 - `apps/ministry-maps/e2e/seed/default.seed.ts`, `e2e/seed/factories/territory.factory.ts`

@@ -36,4 +36,6 @@ export type Icons =
   | 'download-20'
   | 'filter-down-lined'
   | 'stop-circle-lined'
-  | 'external-link-lined';
+  | 'external-link-lined'
+  | 'note-2'
+  | 'cloud-upload-thin';

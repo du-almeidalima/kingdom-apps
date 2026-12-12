@@ -76,8 +76,7 @@ db.historySubcollection)` is still **empty**; `db.getDoc(db.collections.designat
 ### Leg 3 — Contrast: the baseline expired designation is doubly unusable
 
 10. Note (assertion-free documentation step): the default baseline `seed-designation` is also expired and
-    blocking, but it additionally crashes its read pipeline because its embedded territory omits `history`
-    (UC-WORK-04). This journey deliberately seeds its own designations with `history: []` — never point
+    blocking, so this journey seeds its own designations to contrast the two settings cleanly — never point
     this journey at `seed.ids.designation`.
 
 ⟶ **FINAL SWEEP (Firestore):** both `j06` territories have empty history subcollections and `null`

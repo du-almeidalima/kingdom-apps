@@ -1,0 +1,68 @@
+@use 'libs/common-ui/src/lib/styles/abstract/variables';
+
+.note-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.75rem;
+  row-gap: 0.5rem;
+
+  padding: 1rem;
+  border: 1px solid var(--kui-color-border, #{variables.$light-grey-100});
+  background-color: var(--kui-color-surface-elevated, #{variables.$white-100});
+  color: var(--kui-color-text, #{variables.$text});
+
+  &__icon {
+    grid-column: 1;
+    grid-row: 1;
+    height: 3rem;
+    width: 3rem;
+  }
+
+  &__header {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 0.25rem;
+  }
+
+  &__title {
+    margin: 0;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  &__city,
+  &__status {
+    color: var(--kui-color-text-muted, #{variables.$text-medium});
+  }
+
+  &__status {
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  &__maps {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  // Subgrid over icon | content | actions puts the note icon under the territory icon, the text under
+  // the address and the edit button under Maps, matching the row details on the territories pages.
+  &__personal-note {
+    grid-column: 1 / -1;
+    grid-row: 2;
+
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+
+    // Matches the details divider above the note, with breathing room around it.
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--kui-color-border, #{variables.$light-grey-100});
+  }
+}

@@ -1,9 +1,11 @@
 import { expect, test } from '../fixtures';
+import type { Locator, Page } from '@playwright/test';
 import { AssignTerritoriesPage } from '../page-objects/assign-territories.page';
 import { SortFilterDialogPage } from '../page-objects/sort-filter-dialog.page';
 import { ConfirmDialogPage } from '../page-objects/confirm-dialog.page';
 import { ToastPage } from '../page-objects/toast.page';
 import { captureWhatsAppPopup, recordedOpenUrls, recordWindowOpen } from '../utils/whatsapp-link.util';
+import { storedNotes, writeStoredNotes } from '../utils/territory-notes.util';
 import * as firebaseAdmin from 'firebase-admin';
 import { RoleEnum } from '../../src/models/enums/role';
 import { VisitOutcomeEnum } from '../../src/models/enums/visit-outcome';
@@ -15,6 +17,13 @@ import { expectData } from '../utils/firestore-assert.util';
 function designationIdFromShareUrl(sharedUrl: string): string {
   const idx = sharedUrl.indexOf('/work/');
   return sharedUrl.slice(idx + '/work/'.length);
+}
+
+// Playwright treats plain text inside a <label> of a disabled input as disabled; send real pointer taps instead.
+async function tapAtCenter(page: Page, locator: Locator): Promise<void> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('Target element has no bounding box to tap.');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 // ─── WP-18: assign listing & selection ────────────────────────────────────────
@@ -253,9 +262,7 @@ test.describe('Assign territories — listing & selection (WP-18)', () => {
     await expect(confirm.dialog).toBeVisible();
     await expect(confirm.title).toHaveText('Não visitar');
     await expect(
-      authenticatedPage.getByText(
-        'Esse morador pediu para não ser visitado por uma Testemunha de Jeová.',
-      ),
+      authenticatedPage.getByText('Esse morador pediu para não ser visitado por uma Testemunha de Jeová.'),
     ).toBeVisible();
     await expect(authenticatedPage.getByText('Você deseja designar esse território mesmo assim?')).toBeVisible();
 
@@ -630,7 +637,7 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     expect(sharedUrl).toContain('/work/');
   });
 
-  test('UC-ASSIGN-25 — tapping an assigned territory re-triggers the share for its designation', async ({
+  test('UC-ASSIGN-25 — expanding an assigned territory and tapping Reenviar re-shares its designation', async ({
     authenticatedPage,
     db,
   }) => {
@@ -643,17 +650,26 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     const cap1 = await captureWhatsAppPopup(authenticatedPage, () => assignPage.fab.click());
     const d1 = designationIdFromShareUrl(cap1.sharedUrl);
 
-    // Both submitted rows render checked-and-disabled, with the re-send hint.
+    // Both submitted rows render checked-and-disabled, without the old tap-to-share hint.
     const assignedRow = assignPage.checkboxByAddress('Rua das Acácias, 45 - Pinheiros');
     await expect(assignedRow).toHaveClass(/territory-checkbox--disabled/);
-    await expect(assignedRow).toHaveAttribute('title', 'Enviar designação novamente');
+    await expect(assignedRow).not.toHaveAttribute('title');
     await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(true);
     await expect(assignPage.checkboxByAddress('Rua Harmonia, 300 - Vila Madalena')).toHaveClass(
       /territory-checkbox--disabled/,
     );
 
-    // Tapping the assigned row re-shares the SAME designation — no new doc.
-    const cap2 = await captureWhatsAppPopup(authenticatedPage, () => assignedRow.click());
+    // Tapping the assigned card body no longer shares nor toggles the checkbox.
+    await recordWindowOpen(authenticatedPage);
+    await tapAtCenter(authenticatedPage, assignedRow.locator('.territory-checkbox__title'));
+    expect(await recordedOpenUrls(authenticatedPage)).toEqual([]);
+    await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(true);
+
+    // Expanding and clicking Reenviar re-shares the SAME designation — no new doc.
+    await assignedRow.getByTestId('assign-territory-expand').click();
+    const resendRow = assignedRow.getByTestId('assign-territory-resend');
+    await expect(resendRow).toContainText('Reenviar');
+    const cap2 = await captureWhatsAppPopup(authenticatedPage, () => resendRow.click());
     expect(cap2.whatsappUrl).toContain('whatsapp://send?text=');
     expect(cap2.sharedUrl.endsWith(`/work/${d1}`)).toBe(true);
     expect(await db.getCollectionDocs(db.collections.designations)).toHaveLength(2);
@@ -663,7 +679,72 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(true);
   });
 
-  test('UC-ASSIGN-26 — Maps/History buttons on an assigned row keep their behavior; assigned icon is dimmed', async ({
+  test('UC-ASSIGN-25 — card body, note text, note editor and history never re-share on an assigned row', async ({
+    authenticatedPage,
+    db,
+  }) => {
+    const assignPage = new AssignTerritoriesPage(authenticatedPage);
+    await assignPage.goto();
+
+    await assignPage.check('Rua das Acácias, 45 - Pinheiros');
+    await captureWhatsAppPopup(authenticatedPage, () => assignPage.fab.click());
+
+    const assignedRow = assignPage.checkboxByAddress('Rua das Acácias, 45 - Pinheiros');
+    await expect(assignedRow).toHaveClass(/territory-checkbox--disabled/);
+
+    await recordWindowOpen(authenticatedPage);
+    await tapAtCenter(authenticatedPage, assignedRow.locator('.territory-checkbox__title'));
+    await assignedRow.getByTestId('assign-territory-expand').click();
+    await assignedRow.getByTestId('assign-territory-note-edit').click();
+    const input = assignedRow.getByTestId('assign-territory-note-input');
+    await expect(input).toBeFocused();
+    await input.click();
+    await input.fill('Portão lateral, tocar a campainha');
+
+    await assignedRow.getByTestId('assign-territory-note-edit').click();
+    await tapAtCenter(authenticatedPage, assignedRow.locator('.territory-personal-note__text'));
+    await assignedRow.getByTestId('assign-territory-history').click();
+    await expect(authenticatedPage.getByTestId('history-dialog')).toBeVisible();
+    await authenticatedPage.getByTestId('history-dialog-close').click();
+
+    expect(await recordedOpenUrls(authenticatedPage)).toEqual([]);
+    await expect(assignedRow).toHaveClass(/territory-checkbox--disabled/);
+    await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(true);
+    expect(await db.getCollectionDocs(db.collections.designations)).toHaveLength(2);
+  });
+
+  test('UC-ASSIGN-25 — read-only note text on an unassigned expanded row toggles selection; note editor does not', async ({
+    authenticatedPage,
+    db,
+  }) => {
+    const assignPage = new AssignTerritoriesPage(authenticatedPage);
+    await assignPage.goto();
+    const baselineDesignations = await db.getCollectionDocs(db.collections.designations);
+
+    const row = assignPage.checkboxByAddress('Rua das Acácias, 45 - Pinheiros');
+    await row.getByTestId('assign-territory-expand').click();
+    await expect(row.locator('.territory-personal-note__text')).toBeVisible();
+    await expect(row.getByTestId('assign-territory-resend')).toHaveCount(0);
+
+    await row.locator('.territory-personal-note__text').click();
+    await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(true);
+
+    await row.getByTestId('assign-territory-note-edit').click();
+    const input = row.getByTestId('assign-territory-note-input');
+    await expect(input).toBeFocused();
+    await input.fill('Portão verde');
+    await input.click();
+    await expect(row.locator('input[type="checkbox"]')).toBeChecked();
+
+    await row.getByTestId('assign-territory-note-edit').click();
+    await row.locator('.territory-personal-note__text').click();
+    await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(false);
+
+    // Only local selection changed — submitting is what creates designations.
+    expect(await db.getCollectionDocs(db.collections.designations)).toEqual(baselineDesignations);
+  });
+
+  test('UC-ASSIGN-26 — Maps and the history row on an assigned row keep their behavior; assigned icon is dimmed', async ({
     authenticatedPage,
     db,
   }) => {
@@ -686,8 +767,9 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     expect(afterMaps.some((url) => url.includes('maps.google.com'))).toBe(true);
     expect(afterMaps.some((url) => url.startsWith('whatsapp://'))).toBe(false);
 
-    // History button: still opens the visit history dialog, never a WhatsApp share.
-    await assignedRow.locator('button').nth(1).click();
+    // History: the chevron expands the row, whose history row opens the visit history dialog.
+    await assignedRow.getByTestId('assign-territory-expand').click();
+    await assignedRow.getByTestId('assign-territory-history').click();
     await expect(authenticatedPage.getByTestId('history-dialog')).toBeVisible();
     const afterHistory = await recordedOpenUrls(authenticatedPage);
     expect(afterHistory.some((url) => url.startsWith('whatsapp://'))).toBe(false);
@@ -721,7 +803,7 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     }
   });
 
-  test('UC-ASSIGN-27 — Resume after reload/navigation: active session hydrated in dock, stop button enabled, tapping assigned row re-shares link', async ({
+  test('UC-ASSIGN-27 — Resume after reload/navigation: active session hydrated in dock, stop button enabled, Reenviar row re-shares link', async ({
     authenticatedPage,
     seed,
     db,
@@ -761,9 +843,10 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     await expect(assignedRow).toHaveClass(/territory-checkbox--disabled/);
     await expect.poll(() => assignPage.isChecked('Rua das Acácias, 45 - Pinheiros')).toBe(true);
 
-    // Tapping that already-assigned territory re-shares its WhatsApp link.
+    // Expanding and clicking Reenviar re-shares its WhatsApp link.
+    await assignedRow.getByTestId('assign-territory-expand').click();
     const { sharedUrl } = await captureWhatsAppPopup(authenticatedPage, () =>
-      assignPage.check('Rua das Acácias, 45 - Pinheiros'),
+      assignedRow.getByTestId('assign-territory-resend').click(),
     );
     expect(sharedUrl).toContain(`/work/${designation.id}`);
 
@@ -773,6 +856,13 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
     await expect(assignPage.assignedCount).toHaveText('1 já designado');
     await expect(assignPage.stopButton).toBeEnabled();
     await expect(assignedRow).toHaveClass(/territory-checkbox--disabled/);
+
+    // Reenviar keeps pointing at the hydrated designation after a reload.
+    await assignedRow.getByTestId('assign-territory-expand').click();
+    const afterReload = await captureWhatsAppPopup(authenticatedPage, () =>
+      assignedRow.getByTestId('assign-territory-resend').click(),
+    );
+    expect(afterReload.sharedUrl).toContain(`/work/${designation.id}`);
 
     // Persistence: read-only, header remains IN_PROGRESS.
     const storedHeader = await db.getDoc(db.collections.designations_header, header.id);
@@ -984,7 +1074,11 @@ test.describe('Assign territories — creation & share (WP-19)', () => {
 test.describe('Assign progress registration', () => {
   test.use({ role: 'admin' });
 
-  test('UC-ASSIGN-32 — Each submission registers its designation in the shared progress document', async ({ authenticatedPage, seed, db }) => {
+  test('UC-ASSIGN-32 — Each submission registers its designation in the shared progress document', async ({
+    authenticatedPage,
+    seed,
+    db,
+  }) => {
     const assignPage = new AssignTerritoriesPage(authenticatedPage);
     await assignPage.goto();
     await assignPage.check('Rua das Acácias, 45 - Pinheiros');
@@ -992,13 +1086,19 @@ test.describe('Assign progress registration', () => {
     const firstId = designationIdFromShareUrl(firstShare.sharedUrl);
     const firstDesignation = await db.getDoc(db.collections.designations, firstId);
     const headerId = firstDesignation?.['designationHeaderId'] as string;
-    const progressRef = db.firestore.collection(db.collections.designations_header).doc(headerId).collection('progress').doc('summary');
+    const progressRef = db.firestore
+      .collection(db.collections.designations_header)
+      .doc(headerId)
+      .collection('progress')
+      .doc('summary');
 
-    await expect.poll(async () => {
-      const snapshot = await progressRef.get();
-      const data = snapshot.data();
-      return data?.['designations']?.[firstId]?.['territoriesTotal'];
-    }).toBe(1);
+    await expect
+      .poll(async () => {
+        const snapshot = await progressRef.get();
+        const data = snapshot.data();
+        return data?.['designations']?.[firstId]?.['territoriesTotal'];
+      })
+      .toBe(1);
     const firstProgress = (await progressRef.get()).data();
     expect(firstProgress?.['congregationId']).toBe(seed.ids.congregation);
     expect(firstProgress?.['headerId']).toBe(headerId);
@@ -1008,11 +1108,173 @@ test.describe('Assign progress registration', () => {
     await assignPage.check('Av. dos Autonomistas, 1200 - Centro');
     const secondShare = await captureWhatsAppPopup(authenticatedPage, () => assignPage.fab.click());
     const secondId = designationIdFromShareUrl(secondShare.sharedUrl);
-    await expect.poll(async () => {
-      const snapshot = await progressRef.get();
-      const data = snapshot.data();
-      return Object.keys(data?.['designations'] ?? {}).length;
-    }).toBe(2);
+    await expect
+      .poll(async () => {
+        const snapshot = await progressRef.get();
+        const data = snapshot.data();
+        return Object.keys(data?.['designations'] ?? {}).length;
+      })
+      .toBe(2);
     expect((await progressRef.get()).data()?.['designations']?.[secondId]?.['territoriesTotal']).toBe(1);
+  });
+});
+
+// ─── Row details & Personal Note ─────────────────────────────────────────────
+
+/** Personal Notes never reach the server, so a test writes them into the device notebook's localStorage and reloads. */
+async function writePersonalNotes(page: Page, notes: Record<string, string>): Promise<void> {
+  await writeStoredNotes(page, notes);
+  // Reload so an already-expanded row re-reads the seeded notebook.
+  await page.reload();
+}
+
+test.describe('Assign territories — row details & Personal Note', () => {
+  test.use({ role: 'admin' });
+
+  const NO_VISITS_ADDRESS = 'Rua Sem Visitas, 10';
+
+  test('UC-ASSIGN-22 — every row has a chevron; details always show Personal Note and show history only with visits', async ({
+    authenticatedPage,
+    seed,
+  }) => {
+    const noVisits = seed.factories.buildTerritory({
+      congregationId: seed.ids.congregation,
+      city: 'São Paulo',
+      address: NO_VISITS_ADDRESS,
+      history: [],
+    });
+    await seed.write({ territories: [noVisits] });
+
+    const assignPage = new AssignTerritoriesPage(authenticatedPage);
+    await assignPage.goto();
+
+    const withoutNoteOrVisits = assignPage.checkboxByAddress(NO_VISITS_ADDRESS);
+    const withVisits = assignPage.checkboxByAddress('Rua das Acácias, 45 - Pinheiros');
+    await expect(withoutNoteOrVisits.getByTestId('assign-territory-expand')).toHaveCount(1);
+    await expect(withVisits.getByTestId('assign-territory-expand')).toHaveCount(1);
+
+    // No note and no visits: placeholder in the note row, no history row.
+    await withoutNoteOrVisits.getByTestId('assign-territory-expand').click();
+    await expect(withoutNoteOrVisits.getByTestId('assign-territory-note')).toContainText(
+      'Adicione uma nota pessoal sobre este território.',
+    );
+    await expect(withoutNoteOrVisits.getByTestId('assign-territory-history')).toHaveCount(0);
+    await withoutNoteOrVisits.getByTestId('assign-territory-expand').click();
+
+    // Visits expand to both the Personal Note row and the history row.
+    await withVisits.getByTestId('assign-territory-expand').click();
+    await expect(withVisits.getByTestId('assign-territory-note')).toBeVisible();
+    await expect(withVisits.getByTestId('assign-territory-history')).toBeVisible();
+    await withVisits.getByTestId('assign-territory-expand').click();
+
+    // Once written, the Personal Note replaces the placeholder without bringing a history row.
+    await writePersonalNotes(authenticatedPage, { [noVisits.id]: 'Portão verde' });
+    await expect(assignPage.list).toBeVisible();
+
+    await withoutNoteOrVisits.getByTestId('assign-territory-expand').click();
+    await expect(withoutNoteOrVisits.getByTestId('assign-territory-note')).toContainText('Portão verde');
+    await expect(withoutNoteOrVisits.getByTestId('assign-territory-history')).toHaveCount(0);
+  });
+
+  test('UC-ASSIGN-33 — an edited note is saved on the device one second after the last keystroke and survives a reload', async ({
+    authenticatedPage,
+    seed,
+    db,
+  }) => {
+    const territory = seed.factories.buildTerritory({
+      congregationId: seed.ids.congregation,
+      city: 'São Paulo',
+      address: NO_VISITS_ADDRESS,
+      history: [],
+    });
+    await seed.write({ territories: [territory] });
+
+    const assignPage = new AssignTerritoriesPage(authenticatedPage);
+    await assignPage.goto();
+    await writePersonalNotes(authenticatedPage, { [territory.id]: 'Portão verde' });
+    await expect(assignPage.list).toBeVisible();
+
+    const row = assignPage.checkboxByAddress(NO_VISITS_ADDRESS);
+    await row.getByTestId('assign-territory-expand').click();
+    await row.getByTestId('assign-territory-note-edit').click();
+
+    const input = row.getByTestId('assign-territory-note-input');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Portão verde');
+
+    const edited = 'Portão verde, tocar a campainha duas vezes';
+    await input.fill(edited);
+
+    // The debounced save keeps the note in the notebook only — Firestore holds no note.
+    await expect.poll(async () => (await storedNotes(authenticatedPage))[territory.id]?.text).toBe(edited);
+    expect((await db.getDoc(db.collections.territories, territory.id))?.['personalNote']).toBeUndefined();
+
+    await authenticatedPage.reload();
+    await expect(assignPage.list).toBeVisible();
+    await row.getByTestId('assign-territory-expand').click();
+    await expect(row.getByTestId('assign-territory-note')).toContainText(edited);
+    await expect(row.getByTestId('assign-territory-note-input')).toHaveCount(0);
+  });
+
+  test('UC-ASSIGN-33 — clearing the note removes it and shows the placeholder while keeping the chevron', async ({
+    authenticatedPage,
+    seed,
+  }) => {
+    const territory = seed.factories.buildTerritory({
+      congregationId: seed.ids.congregation,
+      city: 'São Paulo',
+      address: NO_VISITS_ADDRESS,
+      history: [],
+    });
+    await seed.write({ territories: [territory] });
+
+    const assignPage = new AssignTerritoriesPage(authenticatedPage);
+    await assignPage.goto();
+    await writePersonalNotes(authenticatedPage, { [territory.id]: 'Portão verde' });
+    await expect(assignPage.list).toBeVisible();
+
+    const row = assignPage.checkboxByAddress(NO_VISITS_ADDRESS);
+    await row.getByTestId('assign-territory-expand').click();
+    await row.getByTestId('assign-territory-note-edit').click();
+    await row.getByTestId('assign-territory-note-input').fill('');
+
+    await expect.poll(async () => Object.keys(await storedNotes(authenticatedPage))).not.toContain(territory.id);
+
+    // The editor stays open while the note is empty; leaving it shows the placeholder and keeps the chevron.
+    await expect(row.getByTestId('assign-territory-note-input')).toHaveValue('');
+    await row.getByTestId('assign-territory-note-edit').click();
+    await expect(row.getByTestId('assign-territory-note')).toContainText(
+      'Adicione uma nota pessoal sobre este território.',
+    );
+    await expect(row.getByTestId('assign-territory-expand')).toHaveCount(1);
+    await expect(row.getByTestId('assign-territory-history')).toHaveCount(0);
+  });
+
+  test('UC-ASSIGN-33 — collapsing the section leaves the editor', async ({ authenticatedPage, seed }) => {
+    const territory = seed.factories.buildTerritory({
+      congregationId: seed.ids.congregation,
+      city: 'São Paulo',
+      address: NO_VISITS_ADDRESS,
+      history: [],
+    });
+    await seed.write({ territories: [territory] });
+
+    const assignPage = new AssignTerritoriesPage(authenticatedPage);
+    await assignPage.goto();
+    await writePersonalNotes(authenticatedPage, { [territory.id]: 'Portão verde' });
+    await expect(assignPage.list).toBeVisible();
+
+    const row = assignPage.checkboxByAddress(NO_VISITS_ADDRESS);
+    await row.getByTestId('assign-territory-expand').click();
+    await row.getByTestId('assign-territory-note-edit').click();
+    await expect(row.getByTestId('assign-territory-note-input')).toBeVisible();
+
+    const chevron = row.getByTestId('assign-territory-expand');
+    await chevron.click();
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+    await chevron.click();
+
+    await expect(row.getByTestId('assign-territory-note-input')).toHaveCount(0);
+    await expect(row.getByTestId('assign-territory-note')).toContainText('Portão verde');
   });
 });

@@ -18,7 +18,7 @@ const extractLinkFromText = (link: string): string => {
  * This function is used to open Google Maps, it will try to open the maps app depending on the browser
  * the user is using.
  */
-const openGoogleMapsHandler = (mapsLink: string, territory: Territory) => {
+const openGoogleMapsHandler = (mapsLink: string, territory: Pick<Territory, 'address' | 'city'>) => {
   const agentBrowser = getAgentBrowser();
   const sanitizedLink = extractLinkFromText(mapsLink);
 

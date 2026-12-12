@@ -20,11 +20,11 @@ test.describe('Navigation & Shell', () => {
     expect(userDoc?.role).toBe(RoleEnum.PUBLISHER);
   });
 
-  test('UC-NAV-02 — Anonymous header hides profile link', async ({ page, db }) => {
+  test('UC-NAV-02 — Anonymous header shows the profile link, which leads to the guest profile', async ({ page, db }) => {
     await page.goto('/login');
 
     const header = new HeaderPage(page);
-    await expect(header.profileLink).toHaveCount(0);
+    await expect(header.profileLink).toBeVisible();
     await expect(header.logo).toBeVisible();
     expect(await db.getCollectionDocs(db.collections.users)).toHaveLength(8);
   });

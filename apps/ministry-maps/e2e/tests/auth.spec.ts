@@ -26,7 +26,7 @@ test.describe('Auth', () => {
 
     await expect(page).toHaveURL(/.*\/login/);
     await expect(loginPage.heading).toBeVisible();
-    await expect(page.locator('#profile-link')).toHaveCount(0);
+    await expect(page.locator('#profile-link')).toHaveCount(1);
 
     const authUser = await db.auth.getUser(seed.ids.adminUser);
     expect(authUser.uid).toBe(seed.ids.adminUser);
@@ -120,9 +120,11 @@ test.describe('Auth', () => {
   }
 
   // UC-AUTH-13 Resolves duplicate: UC-NAV-10
-  test('UC-AUTH-13 — anonymous navigating to /profile redirects to /login', async ({ page, db }) => {
+  test('UC-AUTH-13 — anonymous navigating to /profile gets the guest profile page', async ({ page, db }) => {
     await page.goto('/profile');
-    await expect(page).toHaveURL(/.*\/login/);
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByTestId('profile-notes-link')).toBeVisible();
+    await expect(page.getByTestId('profile-logout-button')).toHaveCount(0);
     expect(await db.getCollectionDocs(db.collections.users)).toHaveLength(8);
   });
 
@@ -153,7 +155,7 @@ test.describe('Auth', () => {
 
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
-    await expect(page.locator('#profile-link')).toHaveCount(0);
+    await expect(page.locator('#profile-link')).toHaveCount(1);
     await expect
       .poll(() =>
         page.evaluate(() => {

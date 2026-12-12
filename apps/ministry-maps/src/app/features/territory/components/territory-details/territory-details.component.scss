@@ -1,0 +1,51 @@
+@use 'libs/common-ui/src/lib/styles/abstract/variables';
+@use 'libs/common-ui/src/lib/styles/abstract/collapsible' as collapsible;
+
+$padding: 0.75rem;
+
+// Subgrid inherits icon | content | actions from the card placing the host on those columns.
+:host {
+  display: grid;
+  grid-template-columns: subgrid;
+
+  @include collapsible.collapsed;
+}
+
+:host(.territory-details--expanded) {
+  @include collapsible.expanded;
+}
+
+.territory-details__row {
+  grid-column: 1 / -1;
+
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+
+  padding: $padding 0;
+
+  &:is(button) {
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  & + & {
+    border-top: 1px solid var(--kui-color-border, #{variables.$light-grey-100});
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.territory-details__icon {
+  place-self: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--kui-color-text-muted, #{variables.$grey-100});
+}

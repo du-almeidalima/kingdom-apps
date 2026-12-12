@@ -11,6 +11,14 @@
   "launch_handler": {
     "client_mode": "navigate-existing"
   },
+  "file_handlers": [
+    {
+      "action": "/profile/notes",
+      "accept": {
+        "application/x-ministry-maps-notes+json": [".mmnotes"]
+      }
+    }
+  ],
   "related_applications": [
     {
       "platform": "webapp",

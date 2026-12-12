@@ -15,13 +15,13 @@ Behavioral specifications for the application's root shell and main navigation h
 - **Edge cases:** none
 - **Priority:** P0 · **Gaps:** none
 
-#### UC-NAV-02 — Anonymous header hides profile link
+#### UC-NAV-02 — Anonymous header shows the profile link
 
 - **Actor:** Anonymous visitor
 - **Route:** `/login`
 - **Preconditions (seed):** default baseline
 - **Steps:** 1. Open `/login` → 2. Observe the header
-- **Expected UI:** `Ministry Maps` title present; profile link `#profile-link` is NOT rendered in the DOM
+- **Expected UI:** `Ministry Maps` title present; profile link `#profile-link` (title `Meu Perfil`) is rendered — it leads to the guest profile page, whose only section is `Minhas notas` (UC-PROF-03)
 - **Expected persistence:** `db.auth` current user is null
 - **Edge cases:** none
 - **Priority:** P1 · **Gaps:** none

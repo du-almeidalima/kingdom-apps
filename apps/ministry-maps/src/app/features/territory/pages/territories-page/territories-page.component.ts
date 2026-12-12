@@ -39,7 +39,7 @@ import { HistoryDialogComponent } from '../../../../shared/components/dialogs';
 import { TerritoryVisitHistory } from '../../../../../models/territory-visit-history';
 import { TerritoryAlertsBO } from '../../bo/territory-alerts/territory-alerts.bo';
 import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
   TerritoryGenericAlertDialogComponent,
   TerritoryGenericAlertDialogData,
@@ -69,7 +69,6 @@ import {
     AsyncPipe,
     CdkDropList,
     IconButtonComponent,
-    CdkDragHandle,
     IconComponent,
     FloatingActionButtonComponent,
     AuthorizeDirective,

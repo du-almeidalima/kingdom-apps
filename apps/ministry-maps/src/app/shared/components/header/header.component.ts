@@ -17,17 +17,15 @@ import { RouterLink } from '@angular/router';
     >
       <div class="header-container" data-testid="header-nav">
         <p class="header-container__app-name">Ministry Maps</p>
-        @if (userStateService.isLoggedIn) {
-          <a
-            lib-icon-button
-            routerLink="/{{ FeatureRoutes.PROFILE }}"
-            title="Meu Perfil"
-            class="header-container__user-btn"
-            id="profile-link"
-          >
-            <lib-icon [fillColor]="userIconColor" icon="user-5"></lib-icon>
-          </a>
-        }
+        <a
+          lib-icon-button
+          routerLink="/{{ FeatureRoutes.PROFILE }}"
+          title="Meu Perfil"
+          class="header-container__user-btn"
+          id="profile-link"
+        >
+          <lib-icon [fillColor]="userIconColor" icon="user-5"></lib-icon>
+        </a>
       </div>
     </lib-header>
   `,

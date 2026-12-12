@@ -1,6 +1,9 @@
 import { expect, test } from '../fixtures';
+import type { Page } from '@playwright/test';
 import { TerritoriesPage } from '../page-objects/territories.page';
 import { SortFilterDialogPage } from '../page-objects/sort-filter-dialog.page';
+import { HistoryDialogPage } from '../page-objects/history-dialog.page';
+import { storedNotes, writeStoredNotes } from '../utils/territory-notes.util';
 import { RoleEnum } from '../../src/models/enums/role';
 
 test.describe('Territories page', () => {
@@ -299,3 +302,167 @@ test.describe('Territories page — list scope and filters (WP-13)', () => {
     expect(t1?.['mapsLink']).toBeTruthy();
   });
 });
+
+// ─── Row content, details & Personal Note ────────────────────────────────────
+
+test.describe('Territories page — row content, details & Personal Note', () => {
+  test.use({ role: 'admin' });
+
+  test('UC-TERR-38 — rows show Observação, Última visita and badges, with the city only under Todas', async ({
+    authenticatedPage,
+  }) => {
+    const territoriesPage = new TerritoriesPage(authenticatedPage);
+    await territoriesPage.goto();
+    await territoriesPage.selectCity('São Paulo');
+
+    const row = territoriesPage.territoryByAddress('Rua Harmonia, 300 - Vila Madalena');
+    const addressLine = row.locator('.territory-list-item__title');
+    await expect(row).toBeVisible();
+    await expect(addressLine).toContainText('Rua Harmonia, 300 - Vila Madalena');
+    await expect(addressLine).not.toContainText('São Paulo');
+    await expect(row.locator('.territory-list-item__notes')).toContainText(
+      'Notas: Prédio com portaria, falar com o porteiro.',
+    );
+    await expect(row.locator('.territory-list-item__last-visit')).toContainText('Última visita: 12/03/2024');
+    await expect(
+      row.locator('.territory-list-item__badges').getByTestId('territory-alert-badge').filter({ hasText: 'Estudante' }),
+    ).toBeVisible();
+
+    await territoriesPage.showAllCities();
+    await expect(addressLine).toContainText('São Paulo');
+    await expect(row.locator('.territory-list-item__city')).toHaveText('- São Paulo');
+  });
+
+  test('UC-TERR-39 — expanding a row shows Personal Note and Histórico de visitas; collapsing hides them', async ({
+    authenticatedPage,
+  }) => {
+    await territoriesPageGoto(authenticatedPage, {
+      'seed-territory-1': 'Portão verde',
+    });
+
+    const territoriesPage = new TerritoriesPage(authenticatedPage);
+    const row = territoriesPage.territoryByAddress('Rua das Acácias, 45 - Pinheiros');
+    await expect(row).toBeVisible();
+
+    const chevron = territoriesPage.expandButton('Rua das Acácias, 45 - Pinheiros');
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+    await expect(chevron).toHaveAttribute('title', 'Mostrar detalhes');
+    await expect(row.getByTestId('territory-note')).toBeHidden();
+
+    await chevron.click();
+    await expect(chevron).toHaveAttribute('aria-expanded', 'true');
+    await expect(chevron).toHaveAttribute('title', 'Ocultar detalhes');
+    await expect(row.getByTestId('territory-note')).toBeVisible();
+    await expect(row.getByTestId('territory-note')).toContainText('Portão verde');
+
+    await row.getByTestId('territory-history').click();
+    const historyDialog = new HistoryDialogPage(authenticatedPage);
+    await expect(historyDialog.dialog).toBeVisible();
+    await expect(historyDialog.dialog.getByText('Histórico de Visitas')).toBeVisible();
+    await expect(historyDialog.rows).toHaveCount(2);
+    await historyDialog.close();
+
+    await chevron.click();
+    await expect(chevron).toHaveAttribute('aria-expanded', 'false');
+    await expect(row.getByTestId('territory-note')).toBeHidden();
+  });
+
+  test('UC-TERR-39 — a multi-line Personal Note keeps line breaks, clamps to 4 lines and puts full text in title', async ({
+    authenticatedPage,
+  }) => {
+    const noteText = ['linha um', 'linha dois', 'linha três', 'linha quatro', 'linha cinco'].join('\n');
+    await territoriesPageGoto(authenticatedPage, { 'seed-territory-1': noteText });
+
+    const territoriesPage = new TerritoriesPage(authenticatedPage);
+    const row = territoriesPage.territoryByAddress('Rua das Acácias, 45 - Pinheiros');
+    await territoriesPage.expandButton('Rua das Acácias, 45 - Pinheiros').click();
+    const text = row.getByTestId('territory-note-text');
+    await expect(text).toBeVisible();
+    await expect(text).toHaveAttribute('title', noteText);
+
+    const metrics = await text.evaluate((el: HTMLElement) => {
+      // Measure 2 real text lines with the same styles (line-height is `normal`, not a px value).
+      const probe = el.cloneNode(false) as HTMLElement;
+      probe.textContent = 'a\nb';
+      el.after(probe);
+      const twoLinesHeight = probe.getBoundingClientRect().height;
+      probe.remove();
+
+      const style = getComputedStyle(el);
+      return {
+        whiteSpace: style.whiteSpace,
+        lineClamp: style.webkitLineClamp,
+        height: el.getBoundingClientRect().height,
+        fourLinesHeight: twoLinesHeight * 2,
+        scrollHeight: el.scrollHeight,
+      };
+    });
+    expect(metrics.whiteSpace).toBe('pre-line');
+    expect(metrics.lineClamp).toBe('4');
+    expect(Math.abs(metrics.height - metrics.fourLinesHeight)).toBeLessThan(2);
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.fourLinesHeight);
+  });
+
+  test('UC-TERR-39 — a Personal Note edited in expanded details is kept on the device and survives a reload', async ({
+    authenticatedPage,
+    seed,
+    db,
+  }) => {
+    const territory = seed.factories.buildTerritory({
+      congregationId: seed.ids.congregation,
+      city: 'São Paulo',
+      address: 'Rua Sem Visitas, 10',
+      note: '',
+      history: [],
+    });
+    await seed.write({ territories: [territory] });
+
+    const territoriesPage = new TerritoriesPage(authenticatedPage);
+    await territoriesPage.goto();
+    await territoriesPage.selectCity('São Paulo');
+
+    const row = territoriesPage.territoryByAddress('Rua Sem Visitas, 10');
+    const chevron = row.getByTestId('territory-expand');
+    await expect(chevron).toHaveCount(1);
+    await chevron.click();
+
+    // No visits -> no history row inside details; empty note -> placeholder until edited.
+    await expect(row.getByTestId('territory-history')).toHaveCount(0);
+    await expect(row.getByTestId('territory-note')).toContainText('Adicione uma nota pessoal sobre este território.');
+
+    await row.getByTestId('territory-note-edit').click();
+    const input = row.getByTestId('territory-note-input');
+    await expect(input).toBeFocused();
+    await input.fill('Portão verde');
+
+    // The debounced save keeps the note in the notebook only — Firestore holds no note.
+    await expect.poll(async () => (await storedNotes(authenticatedPage))[territory.id]?.text).toBe('Portão verde');
+    const doc = await db.getDoc(db.collections.territories, territory.id);
+    expect(doc?.['personalNote']).toBeUndefined();
+    expect(doc?.['note']).toBe('');
+
+    await row.getByTestId('territory-note-edit').click();
+    await expect(row.getByTestId('territory-note-input')).toHaveCount(0);
+    await expect(row.getByTestId('territory-note')).toContainText('Portão verde');
+
+    await chevron.click();
+    await expect(row.getByTestId('territory-note')).toBeHidden();
+
+    await authenticatedPage.reload();
+    await expect(territoriesPage.list).toBeVisible();
+    await territoriesPage.selectCity('São Paulo');
+    await chevron.click();
+    await expect(row.getByTestId('territory-note')).toContainText('Portão verde');
+    await expect(row.getByTestId('territory-note-input')).toHaveCount(0);
+  });
+});
+
+async function territoriesPageGoto(page: Page, notes: Record<string, string>): Promise<void> {
+  await page.goto('/territories');
+  await writeStoredNotes(page, notes);
+  await page.reload();
+
+  const territoriesPage = new TerritoriesPage(page);
+  await expect(territoriesPage.list).toBeVisible();
+  await territoriesPage.selectCity('São Paulo');
+}

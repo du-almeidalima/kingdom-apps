@@ -10,7 +10,7 @@ import {
 } from '@kingdom-apps/common-ui';
 import {
   WorkItemCompleteDialogComponent,
-  WorkItemCompleteDialogData,
+  WorkItemCompleteDialogResult,
 } from '../work-item-complete-dialog/work-item-complete-dialog.component';
 import { DesignationTerritory } from '../../../../../models/designation';
 import { DesignationStatusEnum } from '../../../../../models/enums/designation-status';
@@ -19,6 +19,7 @@ import { HistoryDialogComponent } from '../../../../shared/components/dialogs';
 import openGoogleMapsHandler from '../../../../shared/utils/open-google-maps';
 import mapTerritoryIcon, { isIconLarge } from '../../../../shared/utils/territory-icon-mapper';
 import { NgClass } from '@angular/common';
+import { TerritoryPersonalNoteComponent } from '../../../territory/components/territory-personal-note/territory-personal-note.component';
 
 @Component({
   selector: 'kingdom-apps-work-item',
@@ -57,51 +58,52 @@ import { NgClass } from '@angular/common';
       </label>
       <!-- Content -->
       <div class="work-item__content-container">
-        <!-- List Tile -->
-        <div class="work-item__list-tile">
-          <!-- Icon -->
-          <lib-icon
-            class="work-item__icon"
-            [ngClass]="{ 'work-item__icon--large': isIconLarge() }"
-            [fillColor]="iconColor"
-            [icon]="icon()"
-          />
-          <!-- Title and Subtitle -->
-          <div class="work-item__title-subtitle-container">
-            <h3 class="work-item__title">{{ territory().address }}</h3>
+        <!-- Icon -->
+        <lib-icon
+          class="work-item__icon"
+          [ngClass]="{ 'work-item__icon--large': isIconLarge() }"
+          [fillColor]="iconColor"
+          [icon]="icon()"
+        />
+        <!-- Title, optional Observação and City -->
+        <div class="work-item__title-subtitle-container">
+          <h3 class="work-item__title">{{ territory().address }}</h3>
+          @if (territory().note) {
             <span class="work-item__subtitle">{{ territory().note }}</span>
-          </div>
-        </div>
-        <!-- Footer -->
-        <div class="work-item__footer">
+          }
           <span class="work-item__city">{{ territory().city }}</span>
-          <div class="work-item__buttons-container">
-            @if (territory().status === DesignationStatusEnum.DONE) {
-              <button lib-icon-button data-testid="work-item-edit" [disabled]="disabled()" (click)="handleEdit()">
-                <lib-icon [fillColor]="disabled() ? disabledColor : buttonIconColor" icon="pencil-lined" />
-              </button>
-            }
-            @if (territory().mapsLink; as mapsLink) {
-              <button
-                lib-icon-button
-                data-testid="work-item-maps"
-                [disabled]="blocked()"
-                (click)="handleOpenMaps(mapsLink)"
-              >
-                <lib-icon [fillColor]="blocked() ? disabledColor : buttonIconColor" icon="map-5" />
-              </button>
-            }
-            @if (territory().history?.length) {
-              <button lib-icon-button data-testid="work-item-history" (click)="handleOpenHistory()">
-                <lib-icon [fillColor]="buttonIconColor" icon="time-17" />
-              </button>
-            }
-          </div>
         </div>
+        <div class="work-item__buttons-container">
+          @if (territory().status === DesignationStatusEnum.DONE) {
+            <button lib-icon-button data-testid="work-item-edit" [disabled]="disabled()" (click)="handleEdit()">
+              <lib-icon [fillColor]="disabled() ? disabledColor : buttonIconColor" icon="pencil-lined" />
+            </button>
+          }
+          @if (territory().mapsLink; as mapsLink) {
+            <button
+              lib-icon-button
+              data-testid="work-item-maps"
+              [disabled]="blocked()"
+              (click)="handleOpenMaps(mapsLink)"
+            >
+              <lib-icon [fillColor]="blocked() ? disabledColor : buttonIconColor" icon="map-5" />
+            </button>
+          }
+          @if (territory().history?.length) {
+            <button lib-icon-button data-testid="work-item-history" (click)="handleOpenHistory()">
+              <lib-icon [fillColor]="buttonIconColor" icon="time-17" />
+            </button>
+          }
+        </div>
+        <kingdom-apps-territory-personal-note
+          class="work-item__personal-note"
+          [territoryId]="territory().id"
+          testIdPrefix="work-item"
+        />
       </div>
     </div>
   `,
-  imports: [IconComponent, NgClass, IconButtonComponent],
+  imports: [IconComponent, NgClass, IconButtonComponent, TerritoryPersonalNoteComponent],
 })
 export class WorkItemComponent {
   private readonly dialog = inject(Dialog);
@@ -132,26 +134,30 @@ export class WorkItemComponent {
       return;
     }
 
-    this.dialog.open<WorkItemCompleteDialogData>(WorkItemCompleteDialogComponent).closed.subscribe((data) => {
-      if (data) {
-        const nowDate = new Date();
+    this.dialog
+      .open<WorkItemCompleteDialogResult>(WorkItemCompleteDialogComponent, {
+        data: { territoryId: this.territory().id },
+      })
+      .closed.subscribe((data) => {
+        if (data) {
+          const nowDate = new Date();
 
-        const historyEntry: TerritoryVisitHistory = {
-          ...data,
-          date: nowDate,
-          id: nowDate.getTime().toString(),
-        };
+          const historyEntry: TerritoryVisitHistory = {
+            ...data,
+            date: nowDate,
+            id: nowDate.getTime().toString(),
+          };
 
-        const updateDesignationTerritory: DesignationTerritory = {
-          ...this.territory(),
-          status: DesignationStatusEnum.DONE,
-          history: [...(this.territory().history ?? []), historyEntry],
-          lastVisit: nowDate,
-        };
+          const updateDesignationTerritory: DesignationTerritory = {
+            ...this.territory(),
+            status: DesignationStatusEnum.DONE,
+            history: [...(this.territory().history ?? []), historyEntry],
+            lastVisit: nowDate,
+          };
 
-        this.territoryUpdated.emit(updateDesignationTerritory);
-      }
-    });
+          this.territoryUpdated.emit(updateDesignationTerritory);
+        }
+      });
   }
 
   handleOpenMaps(mapsLink: string) {
@@ -172,8 +178,8 @@ export class WorkItemComponent {
     const lastHistoryEntry = this.territory().history?.slice().reverse()[0];
 
     this.dialog
-      .open<WorkItemCompleteDialogData>(WorkItemCompleteDialogComponent, {
-        data: { ...lastHistoryEntry },
+      .open<WorkItemCompleteDialogResult>(WorkItemCompleteDialogComponent, {
+        data: { territoryId: this.territory().id, visit: { ...lastHistoryEntry } },
       })
       .closed.subscribe((data) => {
         if (data) {

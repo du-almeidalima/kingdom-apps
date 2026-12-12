@@ -1,0 +1,26 @@
+// EXPAND / COLLAPSE
+
+/// Collapsed state of a block that expands in place. Pair with `expanded`.
+@mixin collapsed($duration: 220ms) {
+  // Lets block-size transition to and from the block's intrinsic auto size.
+  interpolate-size: allow-keywords;
+  block-size: 0;
+  opacity: 0;
+  overflow: clip;
+  content-visibility: hidden;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      block-size $duration cubic-bezier(0.2, 0, 0, 1),
+      opacity 200ms ease,
+      // Keeps the content rendered until the collapse finishes.
+      content-visibility $duration allow-discrete;
+  }
+}
+
+/// Expanded state of a `collapsed` block.
+@mixin expanded {
+  block-size: auto;
+  opacity: 1;
+  content-visibility: visible;
+}

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
 import { ControlsOf } from '../../../../shared/utils/controls-of';
@@ -14,13 +14,20 @@ import {
   IconComponent,
   InputComponent,
   LabelComponent,
+  ToasterService,
 } from '@kingdom-apps/common-ui';
 import { IconRadioComponent } from '../../../../shared/components/visit-outcome-option/icon-radio.component';
 import { VisitOutcomeToIconPipe } from '../../../../shared/pipes/visit-outcome-to-icon/visit-outcome-to-icon.pipe';
+import { TerritoryNotesBO } from '../../../territory/bo/territory-notes/territory-notes.bo';
 
-export type WorkItemCompleteDialogData = Required<Pick<TerritoryVisitHistory, 'visitOutcome' | 'isRevisit' | 'name'>>;
+export type WorkItemCompleteDialogResult = Required<Pick<TerritoryVisitHistory, 'visitOutcome' | 'isRevisit' | 'name'>>;
 
-type WorkItemCompleteForm = ControlsOf<WorkItemCompleteDialogData>;
+export type WorkItemCompleteDialogData = {
+  territoryId: string;
+  visit?: Partial<WorkItemCompleteDialogResult>;
+};
+
+type WorkItemCompleteForm = ControlsOf<WorkItemCompleteDialogResult> & { note: FormControl<string> };
 
 @Component({
   selector: 'kingdom-apps-work-item-complete-dialog',
@@ -79,6 +86,21 @@ type WorkItemCompleteForm = ControlsOf<WorkItemCompleteDialogData>;
             <span class="form-control-error" data-testid="work-complete-name-error">Por favor, coloque o seu nome</span>
           }
         </lib-form-field>
+
+        <!-- Personal Note -->
+        <h3 class="my-4 t-headline4">Minhas notas</h3>
+        <lib-form-field>
+          <label lib-label for="personal-note">Anotações sobre esse território:</label>
+          <textarea
+            lib-input
+            id="personal-note"
+            rows="4"
+            formControlName="note"
+            class="resize-y"
+            data-testid="work-complete-note"
+          ></textarea>
+          <span class="t-caption mt-2">(Ficam salvas apenas neste aparelho.)</span>
+        </lib-form-field>
       </form>
       <lib-dialog-footer class="sticky bottom-0 left-0 right-0">
         <div class="flex justify-end gap-4">
@@ -113,7 +135,9 @@ type WorkItemCompleteForm = ControlsOf<WorkItemCompleteDialogData>;
 })
 export class WorkItemCompleteDialogComponent implements OnInit {
   private readonly dialogRef = inject(DialogRef);
-  readonly data = inject<WorkItemCompleteDialogData>(DIALOG_DATA, { optional: true });
+  private readonly notesBO = inject(TerritoryNotesBO);
+  private readonly toaster = inject(ToasterService);
+  readonly data = inject<WorkItemCompleteDialogData>(DIALOG_DATA);
 
   public readonly VisitOutcome = VisitOutcomeEnum;
   public readonly iconColor = 'currentColor';
@@ -134,12 +158,13 @@ export class WorkItemCompleteDialogComponent implements OnInit {
       visitOutcome: fb.control(VisitOutcomeEnum.SPOKE, { validators: [Validators.required] }),
       isRevisit: fb.control(false),
       name: fb.control(''),
+      note: fb.control(this.notesBO.getNote(this.data.territoryId)?.text ?? ''),
     });
 
     // Edit
-    if (this.data) {
+    if (this.data.visit) {
       this.isEdit = true;
-      this.form.patchValue(this.data);
+      this.form.patchValue(this.data.visit);
     }
 
     // Form Listeners
@@ -151,7 +176,16 @@ export class WorkItemCompleteDialogComponent implements OnInit {
       return;
     }
 
-    this.dialogRef.close(this.form.value);
+    const { visitOutcome, isRevisit, name, note } = this.form.getRawValue();
+
+    try {
+      this.notesBO.saveNote(this.data.territoryId, note);
+    } catch {
+      this.toaster.error('Não foi possível salvar a nota neste aparelho.');
+    }
+
+    // The Personal Note is not part of the Visit.
+    this.dialogRef.close({ visitOutcome, isRevisit, name });
   }
 
   private _setIsRevisitListener() {

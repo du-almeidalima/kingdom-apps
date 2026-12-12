@@ -18,7 +18,7 @@ const territory = seed.factories.buildTerritory({
   congregationId: seed.ids.congregation,
   city: 'São Paulo',
   address: 'Rua da Mudança, 404 - Moema',
-  note: 'Portaria 24h.', // non-empty note is REQUIRED for badges (UC-TERR-27)
+  note: 'Portaria 24h.',
   history: [],
 });
 const designation = seed.factories.buildDesignation({
@@ -33,9 +33,8 @@ const designation = seed.factories.buildDesignation({
       city: 'São Paulo',
       address: 'Rua da Mudança, 404 - Moema',
       note: 'Portaria 24h.', // on the snapshot too — the work write-back overwrites the
-      // territory doc with the designation snapshot fields; an empty snapshot note
-      // would clobber the seeded note and hide the Mudou badge (UC-TERR-27).
-      history: [], // REQUIRED (UC-WORK-04)
+      // territory doc with the designation snapshot fields.
+      history: [],
     }),
   ],
 });
@@ -78,7 +77,7 @@ is the unresolved `MOVED` visit.
 6. Open the sort/filter dialog (`Ordenar e Filtrar`) → tick `Territórios que Mudaram`
    (`Incluir territórios que mudaram de endereço`) → `Aplicar` (UC-TERR-10).
 7. The `Rua da Mudança, 404 - Moema` row now renders, showing the badge `Mudou`
-   (`title="Essa pessoa se mudou"` — UC-TERR-24; visible because the note is non-empty — UC-TERR-27).
+   (`title="Essa pessoa se mudou"` — UC-TERR-24).
 
 ⟶ **HAND-OFF (Firestore):** re-assert the badge's data source —
 `db.getDoc(db.collections.territories, 'j04-territory').recentHistory[0]` matches

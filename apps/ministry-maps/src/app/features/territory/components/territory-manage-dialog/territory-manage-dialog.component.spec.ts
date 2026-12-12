@@ -1,5 +1,5 @@
 import { TerritoryDialogData, TerritoryManageDialogComponent } from './territory-manage-dialog.component';
-import { MockBuilder, MockRender } from 'ng-mocks';
+import { MockBuilder, MockRender, ngMocks } from 'ng-mocks';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
 import { TerritoryAlertsBO } from '../../bo/territory-alerts/territory-alerts.bo';
@@ -31,6 +31,27 @@ describe('TerritoryManageDialogComponent', () => {
     const fixture = MockRender(TerritoryManageDialogComponent);
 
     expect(fixture.point.componentInstance).toBeTruthy();
+  });
+
+  it('warns against personal information in Observação in both create and edit modes', () => {
+    const expectedHint = 'Não inclua dados pessoais dos moradores (como nomes, telefones ou informações de saúde).';
+
+    for (const data of [
+      { cities: congregationMock.cities, congregationId: congregationMock.id },
+      { territory: territoryMockBuilder({}), cities: congregationMock.cities, congregationId: congregationMock.id },
+    ]) {
+      const fixture = MockRender(
+        TerritoryManageDialogComponent,
+        {},
+        { providers: [{ provide: DIALOG_DATA, useValue: data }] },
+      );
+
+      const hint = ngMocks.find(fixture, '[data-testid="territory-note-hint"]').nativeElement as HTMLElement;
+      const textarea = ngMocks.find(fixture, '#note').nativeElement as HTMLTextAreaElement;
+
+      expect(hint.textContent?.trim()).toBe(expectedHint);
+      expect(textarea.getAttribute('aria-describedby')).toBe(hint.id);
+    }
   });
 
   it('calls territoryBO.updateTerritory when editing a territory', () => {

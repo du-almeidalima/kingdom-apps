@@ -85,8 +85,13 @@ export class TerritoriesPage {
     return this.page.locator('.menu__item').filter({ hasText: text });
   }
 
-  /** The drag handle inside the row whose address contains `address` (only rendered per-city). */
-  dragHandle(address: string): Locator {
-    return this.territoryByAddress(address).getByTestId('territory-item-drag-handle');
+  /** The expand/collapse chevron on the row whose address contains `address`. */
+  expandButton(address: string): Locator {
+    return this.territoryByAddress(address).getByTestId('territory-expand');
+  }
+
+  /** The address line of the row whose address contains `address` — a non-interactive drag origin. */
+  addressText(address: string): Locator {
+    return this.territoryByAddress(address).locator('.territory-list-item__title');
   }
 }

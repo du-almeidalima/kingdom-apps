@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures';
 import { TerritoriesPage } from '../page-objects/territories.page';
 import { TerritoryManageDialogPage } from '../page-objects/territory-manage-dialog.page';
 import { SortFilterDialogPage } from '../page-objects/sort-filter-dialog.page';
-import { dragRowByMouse } from '../utils/cdk-drag.util';
+import { dragRowByMouse, touchRow } from '../utils/cdk-drag.util';
 
 // ─── WP-15: create / edit / delete / reorder ──────────────────────────────────
 
@@ -112,6 +112,10 @@ test.describe('Territories page — CRUD and reorder (WP-15)', () => {
     const dialog = new TerritoryManageDialogPage(authenticatedPage);
     await expect(dialog.title).toHaveText('Adicionar Território');
     await expect(dialog.submitButton).toHaveText('Adicionar');
+    await expect(dialog.noteInput).toHaveAttribute('aria-describedby', 'territory-note-hint');
+    await expect(dialog.noteHint).toHaveText(
+      'Não inclua dados pessoais dos moradores (como nomes, telefones ou informações de saúde).',
+    );
     await dialog.cancel();
     await expect(dialog.dialog).toHaveCount(0);
 
@@ -121,6 +125,10 @@ test.describe('Territories page — CRUD and reorder (WP-15)', () => {
     await expect(dialog.dialog).toBeVisible();
     await expect(dialog.title).toHaveText('Editar Território');
     await expect(dialog.submitButton).toHaveText('Salvar');
+    await expect(dialog.noteInput).toHaveAttribute('aria-describedby', 'territory-note-hint');
+    await expect(dialog.noteHint).toHaveText(
+      'Não inclua dados pessoais dos moradores (como nomes, telefones ou informações de saúde).',
+    );
 
     // This label-only flow does not write anything.
     expect(await db.getCollectionDocs(db.collections.territories)).toHaveLength(3);
@@ -191,66 +199,93 @@ test.describe('Territories page — CRUD and reorder (WP-15)', () => {
     expect(orphaned).toHaveLength(2);
   });
 
-  test('UC-TERR-21 — reordering persists positionIndex via a batched transaction', async ({
+  test('UC-TERR-21 — dragging the row persists positionIndex via a batched transaction', async ({
     authenticatedPage,
     db,
   }) => {
     const territoriesPage = new TerritoriesPage(authenticatedPage);
     await territoriesPage.goto();
-    // São Paulo, default sort SAVED_INDEX → drag enabled.
+    await territoriesPage.selectCity('São Paulo');
     await expect(territoriesPage.territoryItems).toHaveCount(2);
-    // Before: Acácias (index 0) above Harmonia (index 2).
     await expect(territoriesPage.territoryItems.nth(0)).toContainText('Rua das Acácias, 45 - Pinheiros');
 
-    const sourceHandle = territoriesPage.dragHandle('Rua das Acácias, 45 - Pinheiros');
+    const source = territoriesPage.addressText('Rua das Acácias, 45 - Pinheiros');
     const targetRow = territoriesPage.territoryByAddress('Rua Harmonia, 300 - Vila Madalena');
-    await dragRowByMouse(authenticatedPage, sourceHandle, targetRow);
+    await dragRowByMouse(authenticatedPage, source, targetRow);
 
-    // List re-renders with the new order (Harmonia now first).
     await expect(territoriesPage.territoryItems.nth(0)).toContainText('Rua Harmonia, 300 - Vila Madalena');
 
-    // moveItemInArray recomputes positionIndex by new array index → Harmonia=0, Acácias=1.
     await expect(async () => {
       expect((await db.getDoc(db.collections.territories, 'seed-territory-3'))?.['positionIndex']).toBe(0);
       expect((await db.getDoc(db.collections.territories, 'seed-territory-1'))?.['positionIndex']).toBe(1);
     }).toPass();
   });
 
-  test('UC-TERR-22 — drag handle is gated by city scope and sort mode', async ({ authenticatedPage, db }) => {
+  test('UC-TERR-22 — rows are not drag-disabled only per city in Ordem de Cadastro', async ({
+    authenticatedPage,
+    db,
+  }) => {
     const territoriesPage = new TerritoriesPage(authenticatedPage);
     await territoriesPage.goto();
-
-    // 1. "Todas" → no drag handle renders at all.
-    await territoriesPage.showAllCities();
-    await expect(territoriesPage.dragHandle('Av. dos Autonomistas, 1200 - Centro')).toHaveCount(0);
-
-    // 2. Specific city + "Ordem de Cadastro" (default) → drag handle is enabled.
     await territoriesPage.selectCity('São Paulo');
-    const handle = territoriesPage.dragHandle('Rua das Acácias, 45 - Pinheiros');
-    await expect(handle).toBeVisible();
-    await expect(handle).toBeEnabled();
 
-    // 3. Switch sort to "Última Visita" → handle is disabled with explanatory title.
+    await expect(authenticatedPage.locator('[cdkDragHandle]')).toHaveCount(0);
+    await expect(authenticatedPage.getByTestId('territory-item-drag-handle')).toHaveCount(0);
+
+    // cdkDrag sits on the <kingdom-apps-territory-list-item> host, outside data-testid="territory-list-item".
+    const row = territoriesPage.territoryByAddress('Rua das Acácias, 45 - Pinheiros').locator('..');
+    await expect(row).not.toHaveClass(/cdk-drag-disabled/);
+
+    await territoriesPage.showAllCities();
+    await expect(territoriesPage.territoryByAddress('Av. dos Autonomistas, 1200 - Centro').locator('..')).toHaveClass(
+      /cdk-drag-disabled/,
+    );
+
+    await territoriesPage.selectCity('São Paulo');
     const sortFilter = new SortFilterDialogPage(authenticatedPage);
     await sortFilter.open();
     await sortFilter.selectSort('Última Visita');
     await sortFilter.apply();
 
-    await expect(handle).toBeVisible();
-    await expect(handle).toBeDisabled();
-    await expect(handle).toHaveAttribute('title', 'Para ordernar manualmente, use a ordenação Ordem de Cadastro');
+    await expect(row).toHaveClass(/cdk-drag-disabled/);
 
-    // 4. Switch back to "Ordem de Cadastro" → handle re-enables without reload (edge case).
     await sortFilter.open();
     await sortFilter.selectSort('Ordem de Cadastro');
     await sortFilter.apply();
 
-    await expect(handle).toBeVisible();
-    await expect(handle).toBeEnabled();
-    await expect(handle).toHaveAttribute('title', '');
+    await expect(row).not.toHaveClass(/cdk-drag-disabled/);
 
-    // Scope/sort gating is client-only and must not mutate territory records.
     expect((await db.getDoc(db.collections.territories, 'seed-territory-1'))?.['positionIndex']).toBe(0);
     expect((await db.getDoc(db.collections.territories, 'seed-territory-3'))?.['positionIndex']).toBe(2);
+  });
+
+  test.describe('touch tap-and-hold reorder', () => {
+    test.use({ hasTouch: true });
+
+    test('UC-TERR-40 — holding a row before moving reorders it; a quick swipe does not', async ({
+      authenticatedPage,
+      db,
+    }) => {
+      const territoriesPage = new TerritoriesPage(authenticatedPage);
+      await territoriesPage.goto();
+      await territoriesPage.selectCity('São Paulo');
+      await expect(territoriesPage.territoryItems).toHaveCount(2);
+
+      const source = territoriesPage.addressText('Rua das Acácias, 45 - Pinheiros');
+      const targetRow = territoriesPage.territoryByAddress('Rua Harmonia, 300 - Vila Madalena');
+
+      // Released after 60ms (before the 400ms touch start delay): no drag starts, order is untouched.
+      await touchRow(authenticatedPage, source, targetRow, 60);
+      await expect(territoriesPage.territoryItems.nth(0)).toContainText('Rua das Acácias, 45 - Pinheiros');
+      expect((await db.getDoc(db.collections.territories, 'seed-territory-1'))?.['positionIndex']).toBe(0);
+
+      // Held past the start delay and then moved onto the next row: the drop reorders.
+      await touchRow(authenticatedPage, source, targetRow, 500);
+      await expect(territoriesPage.territoryItems.nth(0)).toContainText('Rua Harmonia, 300 - Vila Madalena');
+      await expect(async () => {
+        expect((await db.getDoc(db.collections.territories, 'seed-territory-3'))?.['positionIndex']).toBe(0);
+        expect((await db.getDoc(db.collections.territories, 'seed-territory-1'))?.['positionIndex']).toBe(1);
+      }).toPass();
+    });
   });
 });

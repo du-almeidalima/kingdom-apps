@@ -17,7 +17,7 @@ const territory = seed.factories.buildTerritory({
   congregationId: seed.ids.congregation,
   city: 'São Paulo',
   address: 'Rua do Feedback, 77 - Bela Vista',
-  note: 'Casa com portão azul.', // non-empty note is REQUIRED — badges only render with a note (UC-TERR-27)
+  note: 'Casa com portão azul.',
   history: [],
 });
 const designation = seed.factories.buildDesignation({
@@ -31,8 +31,8 @@ const designation = seed.factories.buildDesignation({
       congregationId: seed.ids.congregation,
       city: 'São Paulo',
       address: 'Rua do Feedback, 77 - Bela Vista',
-      note: territory.note, // the shared territory Observação, not a visit field
-      history: [], // REQUIRED — the factory default omits it and crashes the page (UC-WORK-04)
+      note: territory.note, // the shared territory Observação
+      history: [],
     }),
   ],
 });
@@ -54,7 +54,8 @@ identically for `ADMIN` and `ELDER` on the paths used (both reach `/territories`
 3. Tick the row's checkbox → dialog `Concluir Visita` opens with `Morador contatado` pre-selected.
 4. Tick `Aceitou revisita` (`#revisit-checkbox`) — the `Seu Nome` label gains its red `*` — fill
    `Seu Nome` (`#publisher-name`) with `Ana` (UC-WORK-11).
-5. The form has no visit notes field (UC-WORK-31).
+5. Fill `Minhas notas` (`#personal-note`) with `Voltarei na próxima semana.` — it is kept on the publisher's
+   device only (UC-WORK-31).
 6. Click `Concluir`. The row moves under `Concluídos`.
 
 ⟶ **HAND-OFF (Firestore, wrap in `expect.poll`/`toPass`):**

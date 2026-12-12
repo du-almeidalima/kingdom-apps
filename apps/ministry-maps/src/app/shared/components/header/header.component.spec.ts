@@ -21,7 +21,7 @@ describe('HeaderComponent', () => {
     expect(profileLinkButton).toBeTruthy();
   });
 
-  it('should not display profile link/button if user is not logged in', () => {
+  it('should display profile link/button when user is not logged in, so guests reach their notes', () => {
     const userService = ngMocks.get(UserStateService);
     userService.setUser(null);
     ngMocks.flushTestBed();
@@ -30,6 +30,6 @@ describe('HeaderComponent', () => {
     const profileLinkButton = fixture.nativeElement.querySelector('#profile-link');
 
     expect(fixture.point.componentInstance.userStateService.isLoggedIn).toBeFalsy();
-    expect(profileLinkButton).toBeFalsy();
+    expect(profileLinkButton).toBeTruthy();
   });
 });

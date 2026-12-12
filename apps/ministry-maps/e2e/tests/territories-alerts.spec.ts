@@ -15,7 +15,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
   test('UC-TERR-23 — "Estudante" badge for bible-study territories', async ({ authenticatedPage, db }) => {
     const territoriesPage = new TerritoriesPage(authenticatedPage);
     await territoriesPage.goto();
-    // seed-territory-3 is a bible student with a non-empty note.
     const row = territoriesPage.territoryByAddress('Rua Harmonia, 300 - Vila Madalena');
     const badge = row.getByTestId('territory-alert-badge').filter({ hasText: 'Estudante' });
     await expect(badge).toBeVisible();
@@ -96,7 +95,6 @@ test.describe('Territories page — alerts (WP-16)', () => {
   test('UC-TERR-26 — "Revisita" badge for any isRevisit entry', async ({ authenticatedPage, db }) => {
     const territoriesPage = new TerritoriesPage(authenticatedPage);
     await territoriesPage.goto();
-    // seed-territory-3 has a recentHistory entry with isRevisit: true + a non-empty note.
     const row = territoriesPage.territoryByAddress('Rua Harmonia, 300 - Vila Madalena');
     const badge = row.getByTestId('territory-alert-badge').filter({ hasText: 'Revisita' });
     await expect(badge).toBeVisible();
@@ -107,7 +105,7 @@ test.describe('Territories page — alerts (WP-16)', () => {
     expect(rh.some((h) => h['isRevisit'] === true)).toBe(true);
   });
 
-  test('UC-TERR-27 — alert badges only render when note is non-empty (⚠ defect)', async ({
+  test('UC-TERR-27 — alert badges render inline on the row even when note is empty', async ({
     authenticatedPage,
     seed,
     db,
@@ -130,18 +128,19 @@ test.describe('Territories page — alerts (WP-16)', () => {
 
     const territoriesPage = new TerritoriesPage(authenticatedPage);
     await territoriesPage.goto();
-    // The unresolved MOVED entry would hide the territory by default; enable the
-    // toggle so the row RENDERS, then assert it carries no badge despite the
-    // qualifying alert data (the note-gating defect).
+    // The unresolved MOVED entry is hidden by default; enable the toggle so the row renders.
     const sortFilter = new SortFilterDialogPage(authenticatedPage);
     await sortFilter.open();
     await sortFilter.toggleByTitle('Territórios que Mudaram');
     await sortFilter.apply();
 
-    // ⚠ Qualifying data present (isBibleStudent + unresolved MOVED) but NO badge renders.
     const row = territoriesPage.territoryByAddress('Rua Sem Nota, 9');
     await expect(row).toBeVisible();
-    await expect(row.getByTestId('territory-alert-badge')).toHaveCount(0);
+    const badges = row.locator('.territory-list-item__badges').getByTestId('territory-alert-badge');
+    await expect(badges.filter({ hasText: 'Mudou' })).toBeVisible();
+    await expect(badges.filter({ hasText: 'Estudante' })).toBeVisible();
+    await expect(badges).toHaveCount(2);
+    await expect(row.locator('.territory-list-item__notes')).not.toContainText('Notas:');
 
     const stored = await db.getDoc(db.collections.territories, noNote.id);
     expect(stored?.['note']).toBe('');
@@ -167,11 +166,51 @@ test.describe('Territories page — alerts (WP-16)', () => {
     await expect(historyDialog.dialog.getByText('Histórico de Visitas')).toBeVisible();
     // Assert as a set (count), never order — the query has no orderBy.
     await expect(historyDialog.rows).toHaveCount(2);
+    // Icon + name title + date subtitle layout; both baseline entries have name Roberto.
+    await expect(historyDialog.rows.locator('.history-dialog__icon')).toHaveCount(2);
+    await expect(historyDialog.rows.locator('.history-dialog__title')).toHaveText(['Roberto', 'Roberto']);
+    await expect(historyDialog.rows.getByText('Revisita', { exact: true })).toHaveCount(1);
     await historyDialog.close();
 
     expect(
       await db.getSubcollectionDocs(db.collections.territories, 'seed-territory-1', db.historySubcollection),
     ).toHaveLength(2);
+  });
+
+  test('UC-TERR-28 — history rows use Sem nome placeholder when no name is provided', async ({
+    authenticatedPage,
+    seed,
+  }) => {
+    const territory = seed.factories.buildTerritory({
+      congregationId: seed.ids.congregation,
+      city: 'São Paulo',
+      address: 'Rua Sem Nome, 10',
+      history: [
+        seed.factories.buildVisitHistory({ name: '' }),
+        seed.factories.buildVisitHistory({ name: 'Helena', isRevisit: true }),
+      ],
+    });
+    await seed.write({ territories: [territory] });
+
+    const territoriesPage = new TerritoriesPage(authenticatedPage);
+    await territoriesPage.goto();
+    await territoriesPage.openItemMenu('Rua Sem Nome, 10');
+    await territoriesPage.menuItem('Histórico').click();
+
+    const historyDialog = new HistoryDialogPage(authenticatedPage);
+    await expect(historyDialog.dialog).toBeVisible();
+    await expect(historyDialog.rows).toHaveCount(2);
+
+    const placeholderRow = historyDialog.rows.filter({ hasText: 'Sem nome' });
+    await expect(placeholderRow).toHaveCount(1);
+    await expect(placeholderRow.locator('.history-dialog__title')).toHaveText('Sem nome');
+    await expect(placeholderRow.getByText('Revisita', { exact: true })).toHaveCount(0);
+
+    const namedRow = historyDialog.rows.filter({ hasText: 'Helena' });
+    await expect(namedRow.locator('.history-dialog__title')).toHaveText('Helena');
+    await expect(namedRow.getByText('Revisita', { exact: true })).toBeVisible();
+
+    await historyDialog.close();
   });
 
   test('UC-TERR-29 — "Histórico" menu item is always visible, even with zero visits', async ({

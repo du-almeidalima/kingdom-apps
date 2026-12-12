@@ -1,0 +1,74 @@
+<main class="container">
+  <div class="flex items-center justify-between gap-4 mb-8">
+    <h2 class="t-headline2 m-0" data-testid="profile-notes-heading">Minhas notas</h2>
+    <div class="flex items-center gap-2">
+      <button
+        lib-icon-button
+        type="button"
+        title="Fazer backup"
+        aria-label="Fazer backup"
+        data-testid="profile-notes-backup"
+        (click)="handleBackup()"
+      >
+        <lib-icon icon="download-20" fillColor="currentColor" />
+      </button>
+      <button
+        lib-icon-button
+        type="button"
+        title="Restaurar backup"
+        aria-label="Restaurar backup"
+        data-testid="profile-notes-restore"
+        (click)="fileInput.click()"
+      >
+        <lib-icon icon="cloud-upload-thin" fillColor="currentColor" />
+      </button>
+    </div>
+  </div>
+  <input
+    #fileInput
+    type="file"
+    hidden
+    data-testid="profile-notes-file-input"
+    [accept]="acceptedFileTypes"
+    (change)="handleFileSelected($event)"
+  />
+
+  @if (entries().length) {
+    <ul class="flex flex-col gap-4 m-0 p-0 list-none" data-testid="profile-notes-list">
+      @for (entry of entries(); track entry.territoryId) {
+        <li class="note-item" data-testid="profile-note-item">
+          @if (entry.territory; as territory) {
+            <lib-icon class="note-item__icon" [icon]="mapTerritoryIcon(territory.icon)" fillColor="currentColor" />
+            <div class="note-item__header">
+              <h3 class="note-item__title t-body2">{{ territory.address }}</h3>
+              <span class="note-item__city t-caption">{{ territory.city }}</span>
+            </div>
+            @if (territory.mapsLink) {
+              <button
+                lib-icon-button
+                class="note-item__maps"
+                type="button"
+                title="Abrir no Google Maps"
+                data-testid="profile-note-maps"
+                (click)="handleOpenMaps(territory)"
+              >
+                <lib-icon icon="map-5" fillColor="currentColor" />
+              </button>
+            }
+          } @else {
+            <span class="note-item__status t-caption">
+              {{ entry.isLoading ? 'Carregando território…' : 'Território não encontrado' }}
+            </span>
+          }
+          <kingdom-apps-territory-personal-note
+            class="note-item__personal-note"
+            [territoryId]="entry.territoryId"
+            testIdPrefix="profile"
+          />
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="t-body2" data-testid="profile-notes-empty">Você ainda não salvou nenhuma nota.</p>
+  }
+</main>

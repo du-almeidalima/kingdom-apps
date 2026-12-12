@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Observable, of, shareReplay, Subscription } from 'rxjs';
 
@@ -152,9 +162,9 @@ export class AssignTerritoriesPageComponent implements OnInit {
 
   /**
    * Re-triggers the sharing mechanism for the designation a territory was assigned to.
-   * Called when the user taps an already-assigned (disabled) territory row.
+   * Called from the Reenviar row in the expanded details of an already-assigned territory.
    */
-  handleAssignedTerritoryClick(territoryId: string) {
+  handleResendDesignation(territoryId: string) {
     const designationId = this.designationIdForTerritory(territoryId);
 
     if (designationId) {

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { authGuard } from './auth.guard';
+import { authGuard, signedInGuard } from './auth.guard';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { MockProvider, ngMocks } from 'ng-mocks';
 import { APP_ROUTES, FeatureRoutesEnum } from '../../../../app-routes';
@@ -96,6 +96,7 @@ describe('AuthGuard', () => {
     AuthRoutesEnum.NO_ACCOUNT,
     `${AuthRoutesEnum.SIGN_IN}/:inviteId`,
     FeatureRoutesEnum.WORK,
+    FeatureRoutesEnum.PROFILE,
   ])('should keep public route %s unguarded', (path) => {
     const route = APP_ROUTES.find((candidate) => candidate.path === path);
 
@@ -248,7 +249,6 @@ describe('AuthGuard', () => {
       FeatureRoutesEnum.TERRITORIES,
       FeatureRoutesEnum.HOME,
       FeatureRoutesEnum.WORK,
-      FeatureRoutesEnum.PROFILE,
       FeatureRoutesEnum.CONGREGATION,
     ])(
       'should Access %s',
@@ -326,5 +326,31 @@ describe('AuthGuard', () => {
         expect(TestBed.runInInjectionContext(() => authGuard(routeSnapshot, state))).toBe(true);
       },
     );
+  });
+
+  describe('signedInGuard', () => {
+    it('matches without asking the auth provider when a user is already in state', () => {
+      const userStateService = ngMocks.get(UserStateService);
+      const authService = ngMocks.get(AuthService);
+      const resolveUser = jest.fn().mockReturnValue(of(undefined));
+
+      authService.resolveUserFromAuthProvider = resolveUser;
+      userStateService.setUser(userMockBuilder({}));
+
+      expect(TestBed.runInInjectionContext(() => signedInGuard({} as never, [] as never))).toBe(true);
+      expect(resolveUser).not.toHaveBeenCalled();
+    });
+
+    it('does not match when the auth provider has no user', async () => {
+      const userStateService = ngMocks.get(UserStateService);
+      const authService = ngMocks.get(AuthService);
+
+      authService.resolveUserFromAuthProvider = jest.fn().mockReturnValue(of(undefined));
+      userStateService.setUser(null);
+
+      const result = TestBed.runInInjectionContext(() => signedInGuard({} as never, [] as never));
+
+      await expect(firstValueFrom(result as Observable<boolean>)).resolves.toBe(false);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { AuthorizeDirective, IconButtonComponent, IconComponent, Icons, red400 } from '@kingdom-apps/common-ui';
 import { Territory } from '../../../../../models/territory';
 import mapTerritoryIcon, { isIconLarge } from '../../../../shared/utils/territory-icon-mapper';
@@ -7,7 +7,8 @@ import { EDIT_ALLOWED } from '../../config/territory-roles.config';
 import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { VisitOutcomeToIconPipe } from '../../../../shared/pipes/visit-outcome-to-icon/visit-outcome-to-icon.pipe';
-import { NgClass } from '@angular/common';
+import { DatePipe, NgClass } from '@angular/common';
+import { TerritoryDetailsComponent } from '../territory-details/territory-details.component';
 
 @Component({
   selector: 'kingdom-apps-territory-list-item',
@@ -17,7 +18,9 @@ import { NgClass } from '@angular/common';
     <div
       class="territory-list-item"
       data-testid="territory-list-item"
-      [ngClass]="{ 'territory-list-item--row-gap': !!territory().note }"
+      (touchstart)="handlePressStart($event)"
+      (mousedown)="handlePressStart($event)"
+      (contextmenu)="handleContextMenu($event)"
     >
       <lib-icon
         class="territory-list-item__icon"
@@ -25,60 +28,86 @@ import { NgClass } from '@angular/common';
         [fillColor]="iconColor"
         [icon]="icon()"
       />
-      <h3 class="territory-list-item__address">
-        <span class="t-body2">{{ territory().address }}</span>
-        <span class="t-caption"
-          >{{ territory().city }}
-          @if (territory().peopleQuantity) {
-            , {{ territory().peopleQuantity }} pessoa(s)
-          }
-        </span>
-      </h3>
-      <!-- BADGES -->
-      @if (territory().note) {
-        <div class="territory-list-item__notes">
-          <span class="t-caption">Notas: {{ territory().note }}</span>
-          @if (hasRecentlyMoved()) {
-            <span
-              class="territory-alert-badge territory-alert-badge--moved"
-              data-testid="territory-alert-badge"
-              title="Essa pessoa se mudou"
-            >
-              Mudou
-            </span>
-          }
-          @if (hasRecentlyRevisit()) {
-            <span
-              class="territory-alert-badge territory-alert-badge--revisit"
-              data-testid="territory-alert-badge"
-              title="Essa pessoa foi marcada como revisita recentemente"
-            >
-              Revisita
-            </span>
-          }
-          @if (hasRecentlyAskedToStopVisiting()) {
-            <span
-              class="territory-alert-badge territory-alert-badge--stop-visiting"
-              data-testid="territory-alert-badge"
-              title="Essa pessoa disse que não quer ser visitada por uma Testemunha de Jeová"
-            >
-              Não quer visitas
-            </span>
-          }
-          @if (isBibleStudent()) {
-            <span
-              class="territory-alert-badge territory-alert-badge--bible-student"
-              data-testid="territory-alert-badge"
-              title="Essa pessoa é um estudante da Bíblia"
-            >
-              Estudante
-            </span>
+      <div class="territory-list-item__description">
+        <div class="flex flex-col items-start gap-1">
+          <h3 class="territory-list-item__title">
+            <span>{{ territory().address }}</span>
+            @if (showCity()) {
+              <span class="territory-list-item__city"> - {{ territory().city }}</span>
+            }
+            @if (territory().peopleQuantity) {
+              <span>, {{ territory().peopleQuantity }} pessoa(s)</span>
+            }
+          </h3>
+          @if (territory().note || hasBadges()) {
+            <div class="territory-list-item__notes">
+              @if (territory().note) {
+                <span class="t-caption">Notas: {{ territory().note }}</span>
+              }
+              @if (hasBadges()) {
+                <div class="territory-list-item__badges">
+                  @if (hasRecentlyMoved()) {
+                    <span
+                      class="territory-alert-badge territory-alert-badge--moved"
+                      data-testid="territory-alert-badge"
+                      title="Essa pessoa se mudou"
+                    >
+                      Mudou
+                    </span>
+                  }
+                  @if (hasRecentlyRevisit()) {
+                    <span
+                      class="territory-alert-badge territory-alert-badge--revisit"
+                      data-testid="territory-alert-badge"
+                      title="Essa pessoa foi marcada como revisita recentemente"
+                    >
+                      Revisita
+                    </span>
+                  }
+                  @if (hasRecentlyAskedToStopVisiting()) {
+                    <span
+                      class="territory-alert-badge territory-alert-badge--stop-visiting"
+                      data-testid="territory-alert-badge"
+                      title="Essa pessoa disse que não quer ser visitada por uma Testemunha de Jeová"
+                    >
+                      Não quer visitas
+                    </span>
+                  }
+                  @if (isBibleStudent()) {
+                    <span
+                      class="territory-alert-badge territory-alert-badge--bible-student"
+                      data-testid="territory-alert-badge"
+                      title="Essa pessoa é um estudante da Bíblia"
+                    >
+                      Estudante
+                    </span>
+                  }
+                </div>
+              }
+            </div>
           }
         </div>
-      }
+        @if (territory().lastVisit) {
+          <div class="territory-list-item__last-visit">
+            <span class="territory-list-item__last-visit-label">
+              Última visita: {{ territory().lastVisit | date: 'dd/MM/yyyy' }}
+            </span>
+            @if (lastVisitOutcome() !== undefined) {
+              <lib-icon
+                class="territory-list-item__last-visit-icon"
+                [ngClass]="{
+                  '-mt-0.5': lastVisitOutcome() === VisitOutcomeEnum.NOT_ANSWERED,
+                  '-mt-1.5': lastVisitOutcome() !== VisitOutcomeEnum.NOT_ANSWERED,
+                }"
+                [icon]="lastVisitOutcome()! | visitOutcomeToIcon"
+                [fillColor]="iconColor"
+              />
+            }
+          </div>
+        }
+      </div>
       <!-- RIGHT SIDE MENU -->
       <div class="territory-list-item__menu-button">
-        <!-- VERTICAL MENU -->
         <button lib-icon-button [cdkMenuTriggerFor]="menu" type="button" data-testid="territory-item-menu">
           <lib-icon [fillColor]="greyButtonColor" icon="menu-dot-vertical-filled"></lib-icon>
         </button>
@@ -132,7 +161,7 @@ import { NgClass } from '@angular/common';
                   <span>Revisita</span>
                 </li>
               }
-              <!-- REVISIT ALERT -->
+              <!-- STOP VISITING ALERT -->
               @if (hasRecentlyAskedToStopVisiting()) {
                 <li class="menu__item" cdkMenuItem (cdkMenuItemTriggered)="resolveStopVisiting.emit(territory())">
                   <button lib-icon-button type="button">
@@ -160,9 +189,26 @@ import { NgClass } from '@angular/common';
             </li>
           </menu>
         </ng-template>
-        <!-- DRAG HANDLE -->
-        <ng-content></ng-content>
+
+        <button
+          lib-icon-button
+          type="button"
+          data-testid="territory-expand"
+          [attr.aria-expanded]="isExpanded()"
+          [title]="isExpanded() ? 'Ocultar detalhes' : 'Mostrar detalhes'"
+          (click)="handleToggleExpand()"
+        >
+          <span class="chevron" [class.chevron--up]="isExpanded()"></span>
+        </button>
       </div>
+
+      <kingdom-apps-territory-details
+        class="territory-list-item__details"
+        [territory]="territory()"
+        [expanded]="isExpanded()"
+        [(editingNote)]="isEditingNote"
+        (historyRequested)="history.emit(territory())"
+      />
     </div>
   `,
   imports: [
@@ -174,6 +220,8 @@ import { NgClass } from '@angular/common';
     CdkMenu,
     CdkMenuTrigger,
     NgClass,
+    DatePipe,
+    TerritoryDetailsComponent,
   ],
 })
 export class TerritoryListItemComponent {
@@ -186,6 +234,12 @@ export class TerritoryListItemComponent {
 
   territory = input.required<Territory>();
 
+  /** Appends the city to the address, for when the list holds territories of every city. */
+  showCity = input(false);
+
+  protected readonly isExpanded = signal(false);
+  protected readonly isEditingNote = signal(false);
+
   icon = computed<Icons>(() => mapTerritoryIcon(this.territory().icon));
   isIconLarge = computed(() => isIconLarge(this.icon()));
 
@@ -197,6 +251,13 @@ export class TerritoryListItemComponent {
   hasAlerts = computed(
     () => this.hasRecentlyMoved() || this.hasRecentlyRevisit() || this.hasRecentlyAskedToStopVisiting(),
   );
+  hasBadges = computed(() => this.hasAlerts() || this.isBibleStudent());
+
+  lastVisitOutcome = computed(() => {
+    const recentHistory = this.territory().recentHistory;
+
+    return recentHistory?.length ? recentHistory[recentHistory.length - 1].visitOutcome : undefined;
+  });
 
   edit = output<Territory>();
 
@@ -209,4 +270,26 @@ export class TerritoryListItemComponent {
   resolveRevisit = output<Territory>();
 
   resolveStopVisiting = output<Territory>();
+
+  protected handleToggleExpand() {
+    this.isExpanded.update((expanded) => !expanded);
+
+    if (!this.isExpanded()) {
+      this.isEditingNote.set(false);
+    }
+  }
+
+  /** Keeps presses on inner buttons and fields out of the card's drag gesture. */
+  protected handlePressStart(event: Event) {
+    if ((event.target as HTMLElement | null)?.closest('button, textarea, input')) {
+      event.stopPropagation();
+    }
+  }
+
+  /** Suppresses the browser long-press menu on the card while leaving fields and buttons untouched. */
+  protected handleContextMenu(event: MouseEvent) {
+    if (!(event.target as HTMLElement | null)?.closest('button, textarea, input')) {
+      event.preventDefault();
+    }
+  }
 }

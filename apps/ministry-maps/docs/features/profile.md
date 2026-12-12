@@ -5,7 +5,8 @@ identity card, the congregation-switch affordance (`APP_ADMIN`/`SUPERINTENDENT` 
 
 **Route:** `/profile`
 **Actors:** every signed-in role (`PUBLISHER`, `ORGANIZER`, `ELDER`, `ADMIN`, `SUPERINTENDENT`,
-`APP_ADMIN`) reaches the page. **Anonymous** visitors are redirected to `/login`.
+`APP_ADMIN`) reaches the full page. **Anonymous** visitors get the guest variant, which only links to
+`/profile/notes`.
 Only `APP_ADMIN`/`SUPERINTENDENT` see the congregation-switch card. Field/model shapes referenced below
 are in [`../domain/data-model.md`](../domain/data-model.md); pt-BR ↔ English vocabulary is in
 [`../domain/glossary.md`](../domain/glossary.md).
@@ -34,15 +35,15 @@ are in [`../domain/data-model.md`](../domain/data-model.md); pt-BR ↔ English v
 - **Edge cases:** the congregation-switch card (see `UC-PROF-04`) is absent for this role — `*libAuthorize` clears the `<kingdom-apps-change-congregation>` block since `PUBLISHER` is not in `[APP_ADMIN, SUPERINTENDENT]`
 - **Priority:** P1 · **Gaps:** none
 
-#### UC-PROF-03 — Anonymous visit redirects to `/login`
+#### UC-PROF-03 — Anonymous visit renders the guest profile page
 
 - **Actor:** Anonymous
 - **Route:** `/profile`
 - **Preconditions (seed):** none required; do not sign in
 - **Steps:** 1. `page.goto('/profile')` without calling `signInAs`
-- **Expected UI:** the URL redirects to `/login`
+- **Expected UI:** the page renders at `/profile` with a single section: the `Minhas notas` link (`profile-notes-link`) → `/profile/notes`. No identity card, notifications link, appearance settings, install settings or logout button
 - **Expected persistence:** N/A; assert `db.getCollectionDocs(db.collections.users)` is unchanged (still the 8 baseline users)
-- **Edge cases:** none
+- **Edge cases:** a signed-in publisher always gets the full page, even after a hard reload; `/profile/notifications` requires signing in
 - **Priority:** P1 · **Gaps:** none
 
 ### Congregation switch (`APP_ADMIN` / `SUPERINTENDENT` only)
@@ -152,6 +153,76 @@ are in [`../domain/data-model.md`](../domain/data-model.md); pt-BR ↔ English v
 - **Expected UI & State:** Tab B reacts to the `StorageEvent` and updates `html[data-theme]`, `html[data-resolved-theme]`, and meta theme-color without reload.
 - **Priority:** P1
 
+### Personal notes
+
+Personal Notes are kept only on the device and never sent to the server: **one notebook per device**, keyed
+by territory under `localStorage['ministry-maps.territory-notes']`, shared whether signed in or anonymous (people
+sharing a device share its notebook). Legacy per-user/guest keys (`ministry-maps.territory-notes.<uid>` and
+`.guest`) are merged once into it on first read (newest `updatedAt` per territory wins) and removed.
+`TerritoryNotesBO` reads it once when first injected (independent of `UserStateService` and sign-in state);
+territory rows on `/territories` and `/territories/assign` defer that injection until the first row expand
+(`@defer (when expanded())` on `TerritoryPersonalNoteComponent`), whereas `/profile/notes` instantiates
+`TerritoryNotesBO` and `TerritoryPersonalNoteComponent` immediately so every note is visible without expanding.
+
+#### UC-PROF-14 — `/profile/notes` lists the notebook with territory data and the inline Personal Note row, cache first
+
+- **Actor:** any publisher, signed in or not
+- **Route:** `/profile/notes`
+- **Preconditions:** at least one Personal Note saved for a territory that exists (write one through the visit dialog or expanded row details)
+- **Steps:** 1. open `/profile/notes`
+- **Expected UI:** header row with heading `Minhas notas` on the left and two rounded icon buttons (`lib-icon-button`, `title` and `aria-label` `Fazer backup` and `Restaurar backup`) on its right: `profile-notes-backup` with `download-20` (save icon replacing the old download glyph in the sprite) and `profile-notes-restore` with `cloud-upload-thin`, plus the hidden `profile-notes-file-input`; one `profile-note-item` card per note in the notebook (most recently updated first). Each card shows the territory icon (`lib-icon`), the address (`note-item__title`, bold), the city below it (`note-item__city`, muted) and — when the territory has a `mapsLink` — the `profile-note-maps` button (`Abrir no Google Maps`) at the top right. On the second card row (`grid-column: 1 / -1`, `display: grid; grid-template-columns: subgrid`), without any expand/collapse section or chevron, is the shared Personal Note component (`TerritoryPersonalNoteComponent`, `testIdPrefix="profile"` → host `profile-note`, text `profile-note-text`, pencil `profile-note-edit` titled `Editar nota`/`Concluir edição`, editor `profile-note-input`) — its three cells occupy the card's `icon | content | actions` tracks via subgrid, so `note-2` sits under the territory icon, note text aligns under the address and the pencil sits under Maps; `.note-item__personal-note` draws a 1px `var(--kui-color-border)` divider above it (same color as the divider above `Histórico de visitas` in row details) with a `0.5rem` margin above the bar (on top of the card's `0.5rem` row-gap, 10px between city and divider) and `0.75rem` padding below the bar before the note text — territory row details on `/territories` and `/territories/assign` do not draw this top divider: it shows the `note-2` icon and the note text keeping line breaks (`white-space: pre-line`), clamped to 4 lines with ellipsis (`-webkit-line-clamp: 4` on `-webkit-box`) with the full text in `title`. While territories load the card reads `Carregando território…`; a note whose territory no longer exists reads `Território não encontrado` with no icon/Maps button (its Personal Note row still renders and stays editable). An empty notebook shows `Você ainda não salvou nenhuma nota.` (`profile-notes-empty`)
+- **Expected persistence:** none — the page sends nothing to the server. Territory data is read cache first and merged with the server read (`TerritoryNotesBO.loadNoteTerritories`), so cached-only territories keep their data and the list opens offline
+- **Edge cases:** placeholder text has no `title` tooltip (visible after clearing a note in place — see UC-PROF-18)
+- **Priority:** P0
+
+#### UC-PROF-15 — Backup downloads a `.mmnotes` file
+
+- **Actor:** any publisher
+- **Route:** `/profile/notes`
+- **Steps:** 1. click the `Fazer backup` icon button (`profile-notes-backup`, `title`/`aria-label` `Fazer backup`) on the heading row
+- **Expected UI:** the browser downloads `ministry-maps-notas-<YYYY-MM-DD>.mmnotes`
+- **Expected persistence:** the file is JSON with `kind: 'territory-notes'`, `version: 1`, `exportedAt` and `notes[]` — each note carrying `territoryId`, `text`, `createdAt` and `updatedAt`
+- **Priority:** P1
+
+#### UC-PROF-16 — Restore validates on selection, previews both sides, replaces on confirm
+
+- **Actor:** any publisher
+- **Route:** `/profile/notes`
+- **Steps:** 1. click the `Restaurar backup` icon button (`profile-notes-restore`, `title`/`aria-label` `Restaurar backup`) on the heading row → 2. pick a `.mmnotes` file → 3. read the dialog → 4. click `Substituir notas`
+- **Expected UI:** a file that is not a valid notes backup shows the toast `Arquivo de backup inválido.` and opens no dialog. A valid file opens the `Restaurar notas` dialog with two lines: `Neste aparelho` and `No arquivo`, each with the number of notes and the date of the last change (`Nenhuma nota` when there are none). `Cancelar` keeps the notebook untouched
+- **Expected persistence:** only after `Substituir notas` does the device notebook become the file's notes, overwriting the previous ones; the list immediately refreshes to the restored notes (fetching Territory data for any territory ids not already loaded on the page, cache first) and the toast `Notas restauradas com sucesso.` appears
+- **Priority:** P0
+
+#### UC-PROF-18 — Personal Notes are edited and cleared inline on `/profile/notes` and stay on the device
+
+- **Actor:** any publisher, signed in or not
+- **Route:** `/profile/notes`
+- **Preconditions:** at least two Personal Notes saved in the device notebook
+- **Steps:** 1. open `/profile/notes` → 2. click `profile-note-edit` on one card → 3. edit `profile-note-input` (multi-line) and pause → 4. click `Concluir edição` → 5. edit it again, clear the textarea to empty and pause → 6. click `Concluir edição` → 7. reload the page
+- **Expected UI:** clicking `profile-note-edit` turns the note text into the autofocused textarea `profile-note-input` (`aria-label="Minhas notas"`) holding the note's text. Text is autosaved 1s after the last keystroke; while editing, the card keeps its position in the list (editing does not reorder cards mid-session) and the editor stays open even after the note is emptied. Leaving edit mode shows the saved multi-line text (4-line clamp + `title`), or the placeholder `Adicione uma nota pessoal sobre este território.` (no `title`) once the note is empty. Reloading lists only notes still in the notebook (an empty notebook shows `profile-notes-empty`)
+- **Expected persistence:** only localStorage under the single device notebook (`ministry-maps.territory-notes`): non-empty text upserts the `TerritoryNote` (preserving `createdAt`, refreshing `updatedAt`); whitespace-only text deletes it. Firestore is never written (`Territory.note` and designations unchanged)
+- **Edge cases:** clicking Maps (`profile-note-maps`) opens Google Maps via `openGoogleMapsHandler` without toggling note editing
+- **Priority:** P0
+
+#### UC-PROF-19 — Legacy per-user and guest Personal Notes on the device merge once into the device notebook
+
+- **Actor:** Anyone using a device that already holds Personal Notes under the previous per-user / guest localStorage keys
+- **Route:** `/profile/notes` (migration runs on the first `TerritoryNotesBO` read on any page)
+- **Preconditions:** `localStorage` holds `ministry-maps.territory-notes.<adminUid>` and `ministry-maps.territory-notes.guest` with two non-overlapping territories and one shared territory whose note text/`updatedAt` differs between the two keys
+- **Steps:** 1. seed both legacy keys → 2. reload `/profile/notes` → 3. inspect the cards and `localStorage`
+- **Expected UI:** two `profile-note-item` cards are listed (union of both legacy notebooks); the shared territory shows the text with the newest `updatedAt`.
+- **Expected persistence:** `localStorage['ministry-maps.territory-notes']` holds the merged notes; `ministry-maps.territory-notes.guest` and `ministry-maps.territory-notes.<adminUid>` are both removed (`null`) and never recreated.
+- **Priority:** P1 · **Coverage:** `profile.spec.ts` + `local-storage-territory-note-datasource.service.spec.ts` (also covers keeping legacy keys intact when migration cannot write to storage)
+
+#### UC-PROF-17 — Opening a `.mmnotes` file launches the installed app on the restore dialog
+
+- **Actor:** publisher with the PWA installed (Chromium desktop, File Handling API)
+- **Route:** `/profile/notes` (the manifest `file_handlers` action)
+- **Steps:** 1. open a `.mmnotes` file from the OS
+- **Expected UI:** the app opens on `/profile/notes` and the `Restaurar notas` dialog is already showing the comparison; the notebook is still untouched until `Substituir notas`
+- **Edge cases:** browsers without the File Handling API simply download the file; `Restaurar backup` covers them
+- **Priority:** P2 · **Gaps:** not automatable in Playwright — verify manually
+
 ## Testability gaps (summary)
 
 - Zero `data-testid`s exist on `/profile` — the identity card, its initials/name/badge/congregation fields,
@@ -173,6 +244,10 @@ are in [`../domain/data-model.md`](../domain/data-model.md); pt-BR ↔ English v
 - `apps/ministry-maps/src/app/features/profile/pages/profile-page/profile-page.component.ts`
 - `apps/ministry-maps/src/app/features/profile/pages/profile-page/profile-page.component.html`
 - `apps/ministry-maps/src/app/features/profile/bo/profile.bo.ts`
+- `apps/ministry-maps/src/app/features/profile/pages/profile-notes-page/profile-notes-page.component.ts` (and `.html`, `.scss`)
+- `apps/ministry-maps/src/app/features/profile/components/notes-restore-dialog/notes-restore-dialog.component.ts`
+- `apps/ministry-maps/src/app/features/territory/bo/territory-notes/territory-notes.bo.ts`
+- `apps/ministry-maps/src/app/features/territory/components/territory-personal-note/territory-personal-note.component.ts`
 - `apps/ministry-maps/src/app/features/profile/components/change-congregation.component.ts`
 - `apps/ministry-maps/src/app/features/profile/profile-routes.ts`
 - `apps/ministry-maps/src/app/state/user.state.service.ts`

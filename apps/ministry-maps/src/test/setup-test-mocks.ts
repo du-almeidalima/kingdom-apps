@@ -7,6 +7,7 @@ import {
   DesignationsHeaderRepositoryMock,
   InvitationLinkRepositoryMock,
   organizerUserStateServiceMock,
+  TerritoryNoteRepositoryMock,
   TerritoryRepositoryMock,
   UserRepositoryMock,
 } from './mocks';
@@ -20,6 +21,7 @@ import { DesignationsHeaderRepository } from '../app/repositories/designations-h
 import { UserRepository } from '../app/repositories/user.repository';
 import { InvitationLinkRepository } from '../app/repositories/invitation-link.repository';
 import { CityLocatorService } from '../app/shared/services/city-locator/city-locator.service';
+import { TerritoryNoteRepository } from '../app/repositories/territory-note.repository';
 import { signal } from '@angular/core';
 
 // auto spy
@@ -38,3 +40,4 @@ ngMocks.defaultMock([AuthRepository], () => new AuthRepositoryMock());
 ngMocks.defaultMock([DesignationRepository], () => new DesignationRepositoryMock());
 ngMocks.defaultMock([DesignationsHeaderRepository], () => new DesignationsHeaderRepositoryMock());
 ngMocks.defaultMock([InvitationLinkRepository], () => new InvitationLinkRepositoryMock());
+ngMocks.defaultMock([TerritoryNoteRepository], () => new TerritoryNoteRepositoryMock());

@@ -4,7 +4,8 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ButtonComponent, DialogComponent, DialogFooterComponent, IconComponent } from '@kingdom-apps/common-ui';
 
 import { VisitOutcomeToIconPipe } from '../../../pipes/visit-outcome-to-icon/visit-outcome-to-icon.pipe';
-import { DatePipe, SlicePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { TerritoryVisitHistory } from '../../../../../models/territory-visit-history';
 
 @Component({
   selector: 'kingdom-apps-history-dialog',
@@ -13,31 +14,24 @@ import { DatePipe, SlicePipe } from '@angular/common';
   template: `
     <lib-dialog title="Histórico de Visitas" data-testid="history-dialog">
       @for (history of data; track history.id) {
-        <div class="work-item-history" data-testid="history-dialog-row">
-          <div class="work-item-history__header">
-            <lib-icon
-              class="work-item-history__icon"
-              [icon]="history.visitOutcome | visitOutcomeToIcon"
-              [fillColor]="iconColor"
-            ></lib-icon>
+        <div class="history-dialog__row" data-testid="history-dialog-row">
+          <lib-icon
+            class="history-dialog__icon"
+            [icon]="history.visitOutcome | visitOutcomeToIcon"
+            [fillColor]="iconColor"
+          ></lib-icon>
+          <div class="history-dialog__content">
+            <h3 class="history-dialog__title">{{ history.name || 'Sem nome' }}</h3>
+            <span class="history-dialog__subtitle">{{ history.date | date }}</span>
           </div>
-          <div class="work-item-history__footer">
-            @if (history.isRevisit) {
-              <span
-                class="territory-alert-badge territory-alert-badge--revisit"
-                title="Essa pessoa foi marcada como revisita recentemente"
-              >
-                Revisita
-              </span>
-            }
-            <h3 class="t-caption font-light text-right ml-auto">
-              @if (history.name) {
-                <span>{{ history.name | slice: 0 : 30 }}</span
-                >,&nbsp;
-              }
-              {{ history.date | date }}
-            </h3>
-          </div>
+          @if (history.isRevisit) {
+            <span
+              class="territory-alert-badge territory-alert-badge--revisit"
+              title="Essa pessoa foi marcada como revisita recentemente"
+            >
+              Revisita
+            </span>
+          }
         </div>
       }
       <lib-dialog-footer class="sticky bottom-0 left-0 right-0">
@@ -56,19 +50,11 @@ import { DatePipe, SlicePipe } from '@angular/common';
       </lib-dialog-footer>
     </lib-dialog>
   `,
-  imports: [
-    VisitOutcomeToIconPipe,
-    IconComponent,
-    DialogComponent,
-    DialogFooterComponent,
-    DatePipe,
-    SlicePipe,
-    ButtonComponent,
-  ],
+  imports: [VisitOutcomeToIconPipe, IconComponent, DialogComponent, DialogFooterComponent, DatePipe, ButtonComponent],
 })
 export class HistoryDialogComponent {
   private readonly dialogRef = inject(DialogRef);
-  readonly data = inject(DIALOG_DATA);
+  readonly data = inject<TerritoryVisitHistory[]>(DIALOG_DATA);
 
   public iconColor = 'currentColor';
 

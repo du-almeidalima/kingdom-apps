@@ -7,15 +7,11 @@ attaches none either) — anonymous visitors and every signed-in role reach the 
 and **§4.2** first — they already document the dual-history contract and the frozen-snapshot contract this whole feature depends on); pt-BR ↔ English vocabulary and the dialog's verbatim labels are in
 [`../domain/glossary.md`](../domain/glossary.md#3-visit-dialog-labels-concluir-visita--editar-visita).
 
-> **Read this before seeding any "happy path" entry below.** `seed.factories.buildDesignationTerritory()`
-> produces an object with **no `history` key at all**, and the app's designation-read converter
-> (`convertHistoryDateFirebaseTimestampToDate` in `firebase-designation-datasource.service.ts`) does
-> `t.history.map(...)` on every embedded territory with **no null-guard**. Any designation whose embedded
-> territory omits `history` throws inside the `docData` pipeline the instant `/work/:id` opens (see
-> UC-WORK-04). This even affects the **default baseline** `seed-designation` (its own embedded territory has
-> no `history` override — see [`data-model.md §5`](../domain/data-model.md#5-default-e2e-baseline-seed)).
-> Every entry below that needs a _working_ page explicitly overrides `history: []` on
-> `buildDesignationTerritory(...)`; do not omit it when writing a new seed for this feature.
+> **Seeding note.** `seed.factories.buildDesignationTerritory()` defaults `history` to `[]`, and the designation
+> read converter (`convertHistoryDateFirebaseTimestampToDate` in `firebase-designation-datasource.service.ts`)
+> safely maps a missing `history` field to `[]` (`t.history?.map(...) ?? []`) — a legacy embedded territory
+> without `history` no longer crashes `/work/:id` (the old crash spec `UC-WORK-04` is deprecated and removed).
+> Pass explicit `history` entries on `buildDesignationTerritory(...)` only when a test needs prior visit entries.
 
 **Quick reference — the two expiry flags `WorkPageComponent` computes in `ngOnInit`:**
 
@@ -34,7 +30,7 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Route:** `/work/:id`
 - **Preconditions (seed):** `seed.factories.buildDesignation({ id: 'd-active', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser, expiresAt: <7 days in the future>, territories: [seed.factories.buildDesignationTerritory({ id: seed.ids.territories[0], congregationId: seed.ids.congregation, city: 'São Paulo', address: 'Rua das Acácias, 45 - Pinheiros', history: [] })] })`
 - **Steps:** 1. `page.goto('/work/d-active')` with no prior sign-in → 2. wait for the loading state to clear
-- **Expected UI:** the `Loading...` text (`@if (isLoading)`) disappears; a `Territórios` (`t-headline4`) heading appears; one `kingdom-apps-work-item` row renders showing `territory.address` (`Rua das Acácias, 45 - Pinheiros`) as its title and `territory.city` (`São Paulo`) in the footer; no login prompt, no redirect — the URL stays `/work/d-active`
+- **Expected UI:** the `Loading...` text (`@if (isLoading)`) disappears; a `Territórios` (`t-headline4`) heading appears; one `kingdom-apps-work-item` row renders showing `territory.address` (`Rua das Acácias, 45 - Pinheiros`) as its title, `territory.city` (`São Paulo`) in the footer and the Personal Note row (`work-item-note`) directly on the card (UC-WORK-32); no login prompt, no redirect — the URL stays `/work/d-active`
 - **Expected persistence:** N/A read-only open — assert no write occurred: `db.getDoc(db.collections.designations, 'd-active').territories[0].status === 'PENDING'` (unchanged)
 - **Edge cases:** the page never calls any auth API before rendering — `DesignationRepository.getById` is the only network call in `ngOnInit`
 - **Priority:** P0 · **Gaps:** no `data-testid` anywhere on this screen; select the row by its address text
@@ -50,16 +46,11 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Edge cases:** there is no `catchError`/error UI anywhere in `WorkPageComponent.ngOnInit` for this path — do not assert an error message, none exists
 - **Priority:** P1 · **Gaps:** no `data-testid`/landmark to assert "empty state reached"; assert absence of the `Territórios` heading instead
 
-#### UC-WORK-04 — ⚠ Embedded territory without a `history` array crashes the read pipeline
+#### UC-WORK-04 (deprecated) — Embedded territory without a `history` array crashes the read pipeline (fixed)
 
-- **Actor:** Anonymous
-- **Route:** `/work/:id`
-- **Preconditions (seed):** `seed.factories.buildDesignation({ id: 'd-no-history', congregationId: seed.ids.congregation, createdBy: seed.ids.adminUser, expiresAt: <future>, territories: [seed.factories.buildDesignationTerritory({ id: seed.ids.territories[0], congregationId: seed.ids.congregation })] })` — **deliberately omit** the `history` override (the factory default)
-- **Steps:** 1. `page.goto('/work/d-no-history')`
-- **Expected UI:** `convertHistoryDateFirebaseTimestampToDate` runs `t.history.map((h) => ({...}))` for every embedded territory with no `t.history ?? []` fallback; since the seeded doc has no `history` field, this throws `Cannot read properties of undefined (reading 'map')` inside the `docData` conversion. The returned observable errors; `.subscribe(designation => {...})` has **no** error callback, so the error is unhandled and the emission never reaches `tap`. **Today's reality:** `isLoading` stays `true` forever — the page shows `Loading...` indefinitely, and the browser console logs the uncaught error
-- **Expected persistence:** N/A — assert the read never completed: the designation doc itself is unaffected (`db.getDoc(db.collections.designations, 'd-no-history').territories[0].status === 'PENDING'`, i.e. nothing changed, only the UI is stuck)
-- **Edge cases:** this reproduces for the **default baseline** `seed-designation` too, since its embedded territory has no `history` override either — never navigate to `/work/seed-designation` in a spec without first patching that field
-- **Priority:** P0 · **Gaps:** `⚠ suspected defect` — the converter needs `(t.history ?? []).map(...)`; test must assert the stuck `Loading...` text, not a rendered list
+- **Status:** deprecated — removed from `work-designation.spec.ts`. Fixed in commit `8d8440d` (`fix(ministry-maps): handle optional territory history`): `convertHistoryDateFirebaseTimestampToDate` now maps `t.history?.map(...) ?? []` and downstream readers (`work.bo.ts`, `work-page.component.ts`, `work-item.component.ts`) use optional chaining on `history`.
+- **Current behaviour:** opening `/work/:id` on a designation whose embedded territory omits `history` completes loading (`work-loading` hidden) and renders the territory rows normally with empty visit history (`status` stays `PENDING`, no write on open). `buildDesignationTerritory()` also defaults `history: []`. The `UC-WORK-04` id is kept here only to reserve the number (never reused).
+- **Priority:** — (no test)
 
 #### UC-WORK-05 — Rendering reflects the frozen embedded snapshot, not the live territory doc
 
@@ -80,7 +71,7 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Steps:** 1. `signInAs('admin')` → 2. `page.goto('/work/d-active')`
 - **Expected UI:** identical DOM to UC-WORK-01 — same heading, same row, same enabled checkbox; nothing in `WorkPageComponent`/`WorkRoutesModule` reads the signed-in user or role
 - **Expected persistence:** `db.getDoc(db.collections.users, seed.ids.adminUser).role === 'ADMIN'` (context only — role is never consulted by this route)
-- **Edge cases:** the header still shows the logged-in chrome (`Meu Perfil` link) around the `<router-outlet>`, but the work content itself is role-agnostic; a signed-in `PUBLISHER` behaves the same way too
+- **Edge cases:** the header still shows the logged-in chrome (`Meu Perfil` link) around the `<router-outlet>`, but the work content itself is role-agnostic (Personal Notes use the single device notebook regardless of user/role); a signed-in `PUBLISHER` behaves the same way too
 - **Priority:** P2 · **Gaps:** none
 
 ### Completing a visit — the four outcomes
@@ -153,16 +144,6 @@ Read that table before writing any expiry test (UC-WORK-20/21): the naming sugge
 - **Edge cases:** typing a name while `Aceitou revisita` is unticked is allowed and persists normally — the field is simply optional, not hidden
 - **Priority:** P1 · **Gaps:** same selector gap as UC-WORK-11
 
-### Visit notes (removed)
-
-#### UC-WORK-13 — Persisting free-text visit notes (deprecated)
-
-Superseded by UC-WORK-31: the completion and edit dialogs no longer collect free text about a visit.
-
-#### UC-WORK-14 — Empty visit notes and their history placeholder (deprecated)
-
-Superseded by UC-WORK-31: there is no empty-string field or placeholder.
-
 ### Cancel, edit, undo
 
 #### UC-WORK-15 — Cancelling the dialog keeps the territory `PENDING` and writes nothing
@@ -206,8 +187,8 @@ Superseded by UC-WORK-31: there is no empty-string field or placeholder.
 - **Route:** `/work/:id`
 - **Preconditions (seed):** two rows in the same designation — one `buildDesignationTerritory({ id: 'tid-12', history: [] })` (empty array, not omitted) and one `buildDesignationTerritory({ id: 'tid-13', history: [seed.factories.buildVisitHistory({ visitOutcome: 0, isRevisit: true, name: 'Roberto' })] })`
 - **Steps:** 1. open the link → 2. inspect both rows' button groups
-- **Expected UI:** `tid-12`'s row has **no** clock/history icon button; `tid-13`'s row has it. Clicking opens `Histórico de Visitas` showing one entry with its outcome, a `Revisita` badge, `Roberto` and the visit date; footer button `Fechar`.
-- **Expected persistence:** opening history is read-only. The first territory still has `history: []`; the second still has one entry. If an existing snapshot carries legacy `notes`, the dialog does not show the text or rewrite the snapshot.
+- **Expected UI:** `tid-12`'s row has **no** clock/history icon button; `tid-13`'s row has it. Clicking opens `Histórico de Visitas` (`HistoryDialogComponent`) showing one row: outcome icon on the left, `Roberto` title over the visit date subtitle, and a `Revisita` badge on the right (title falls back to `Sem nome` when `name` is empty); footer button `Fechar`.
+- **Expected persistence:** opening history is read-only. The first territory still has `history: []`; the second still has one entry.
 - **Edge cases:** the dialog's list comes from `territory.history.slice().reverse()` — the **embedded** array, not `getTerritoryVisitHistory(id)` against the subcollection ([`data-model.md §4.2`](../domain/data-model.md#42-designation-territories-are-frozen-snapshots)); a visit added to the real subcollection by some other means (e.g. directly via `/territories`) after the designation was created never appears here
 - **Priority:** P1 · **Gaps:** no `data-testid` on the history button or dialog rows; select by icon (`time-17`) or by the dialog title text
 
@@ -232,7 +213,7 @@ Superseded by UC-WORK-31: there is no empty-string field or placeholder.
 - **Steps:** 1. open `/work/d-blocked`
 - **Expected UI:** an info note (`lib-note type="info"`) renders with the exact text `Essa designação está desabilitada. Por favor peça ao seu SG uma designação nova.`; the row's checkbox is `disabled`; if the row also had a `mapsLink`, that button is `disabled` too (`isBlocked = isDisabled && settings.shouldDesignationBlockAfterExpired`, both `true` here)
 - **Expected persistence:** clicking the disabled checkbox produces no write — `db.getSubcollectionDocs(db.collections.territories, 'tid-16', db.historySubcollection)` stays empty after the interaction attempt
-- **Edge cases:** this is exactly the shape of the **default baseline** `seed-designation` (already expired, already blocking) **except** it also needs `history: []` on its embedded territory to avoid UC-WORK-04 — do not reuse `seed.ids.designation` directly without patching that field first
+- **Edge cases:** this is exactly the shape of the **default baseline** `seed-designation` (already expired, already blocking) — it is expired and blocking just like `seed-designation`, so do not reuse `seed.ids.designation` for active-expiry assertions
 - **Priority:** P0 · **Gaps:** no `data-testid` on the note; match `lib-note`'s rendered text
 
 #### UC-WORK-21 — ⚠ Expired designation with `shouldDesignationBlockAfterExpired: false` still disables the checkbox
@@ -327,14 +308,41 @@ The visit write-back now performs a fourth sequenced write to the header progres
 - **Expected persistence:** Completing, editing, and undoing the visit update only `lastVisit` and `recentHistory` on `territories/{id}`; the parent territory's updated `city`, `address`, `note`, and `positionIndex` remain intact throughout.
 - **Priority:** P0 · **Coverage:** `work-designation.spec.ts`
 
-#### UC-WORK-31 — Record a visit without collecting or sharing free-text visit notes
+#### UC-WORK-31 — Record a visit and keep the Personal Note on the device
 
 - **Actor:** Publisher with a designation link
 - **Route:** `/work/:id`
 - **Preconditions (seed):** one pending territory with empty history in an active designation.
-- **Steps:** Open `Concluir Visita`, leave `Morador contatado` selected, enter a publisher name, submit, then open `Histórico de Visitas` on the completed row.
-- **Expected UI:** the form has no notes textarea. The history row shows the recorded visit and publisher name, without the former `Sem observações` placeholder.
-- **Expected persistence:** `territories/{tid}/history/{visitId}`, `territories/{tid}.recentHistory[0]`, and `designations/{id}.territories[0].history[0]` have the same visit id, outcome and name, and none has a `notes` key. The shared territory `Observação` is separate (UC-WORK-30).
+- **Steps:** Open `Concluir Visita`, leave `Morador contatado` selected, enter a publisher name, type into `Minhas notas` (`#personal-note`, `work-complete-note`), submit, then open `Histórico de Visitas` on the completed row.
+- **Expected UI:** in the dialog, the Personal Note field is still present and pre-filled with any note already saved on the device; the history row shows only the recorded visit and publisher name. Once saved, the note also appears immediately on the completed row (`work-item-note`) via the shared `TerritoryNotesBO` signal.
+- **Expected persistence:** `territories/{tid}/history/{visitId}`, `territories/{tid}.recentHistory[0]`, and `designations/{id}.territories[0].history[0]` have the same visit id, outcome and name, and none has a `notes` key. The Personal Note is kept only on the device's notebook (`ministry-maps.territory-notes`), regardless of sign-in state. The shared territory `Observação` (shown as `.work-item__subtitle`) is separate (UC-WORK-30).
+- **Edge cases:** edits made inside the dialog's textarea are saved only on submit — `Cancelar` discards dialog edits; an empty note removes the saved one; undoing the visit never touches the note; the note is keyed by territory, so it is already there the next time this territory's dialog opens
+- **Priority:** P0 · **Coverage:** `work-designation.spec.ts`
+
+#### UC-WORK-32 — Personal Note is shown and edited directly on the work item
+
+- **Actor:** Publisher with a designation link (anonymous or signed in)
+- **Route:** `/work/:id`
+- **Preconditions (seed):** an active designation with at least one territory
+- **Steps:**
+  1. Open `/work/:id` without touching any checkbox → observe each card between the title/`Observação` block and the footer.
+  2. Click `work-item-note-edit` → type into `work-item-note-input` → click `work-item-note-edit` (`Concluir edição`) → wait ~1s.
+  3. Open `Concluir Visita` via `work-item-checkbox` and check `work-complete-note`, then `Cancelar`.
+- **Expected UI:** every `kingdom-apps-work-item` (both pending under `Territórios` and completed under `Concluídos`) renders `<kingdom-apps-territory-personal-note>` inline with `testIdPrefix="work-item"` (`work-item-note` host, `work-item-note-text` `<p>`, `work-item-note-edit` pencil, `work-item-note-input` textarea, `aria-label="Minhas notas"`) — no expand/collapse step needed. `.work-item__content-container` is a 3-column grid (`auto minmax(0, 1fr) auto` = `icon | content | actions`): row 1 column 1 has the territory icon, row 1 column 2 stacks address, the `Observação` subtitle only when `territory().note` is non-empty, and `work-item__city` (no blank line when `note` is empty), and row 1 column 3 stacks the `work-item-edit` (done rows), `work-item-maps` and `work-item-history` buttons vertically (`flex-flow: column nowrap`, `align-items: center`); row 2 is the Personal Note row spanning `1 / -1` on `subgrid` with a top border, so its `note-2` icon is centered horizontally under the territory icon, the note text aligns under the address, and the pencil aligns in the actions track directly below the button stack. It shows the note text (`white-space: pre-line`, 4-line clamp + `title` tooltip) or the placeholder `Adicione uma nota pessoal sobre este território.`. Clicking the note text or pencil opens the inline editor and never opens `Concluir Visita` (the note sits outside the checkbox `<label>`). Opening `Concluir Visita` still shows `Minhas notas` (`work-complete-note`, `WorkItemCompleteDialogPage.noteInput`), pre-filled from the same `TerritoryNotesBO` note. An anonymous visitor then opening `/profile/notes` sees the same note in `profile-note-text` (`title` matches).
+- **Expected persistence:** inline edits autosave to `TerritoryNotesBO` (keyed by `territory().id` in the single device notebook `ministry-maps.territory-notes`, shared whether anonymous or signed in) 1s after the last keystroke — never to Firestore or the designation snapshot, and never creating legacy `.guest` or `.<uid>` keys (`legacyNotebookKeys(page)` stays `[]`). Cancelling the dialog does not revert an inline-saved note.
+- **Priority:** P0 · **Coverage:** `work-designation.spec.ts`
+
+#### UC-WORK-33 — Personal Note added on `/work` by a signed-in user on cold load shows on `/profile/notes`
+
+- **Actor:** Signed-in user (`ADMIN` in test) opening a designation link in a fresh tab, refreshing it, or arriving with a live Firebase session but empty in-memory `UserStateService`
+- **Route:** `/work/:id` (then cold load of `/profile/notes`)
+- **Preconditions (seed):** an active designation with one territory (`Rua das Flores, 123`); empty `localStorage` for notes
+- **Steps:**
+  1. Sign in to Firebase Auth (`signInAs('admin')`, still on `/login` with empty `UserStateService`) → open `/work/:id` via `WorkPage.goto` (cold load).
+  2. Edit `work-item-note-input` → click `Concluir edição` (`work-item-note-edit`) → wait for autosave.
+  3. Cold-load `/profile/notes` via `ProfileNotesPage.goto` (`page.goto`).
+- **Expected UI:** step 1 stays on `/work/:id` (no redirect to `/login`); after step 3 `Minhas notas` lists exactly one `profile-note-item` for that address with `profile-note-text` `title` equal to the saved text.
+- **Expected persistence:** `localStorage['ministry-maps.territory-notes']` holds the note under `territoryId` after step 2 and still does after step 3, with no legacy `.guest` or `.<uid>` keys created (`legacyNotebookKeys(page)` = `[]` at both checkpoints). Personal Notes use the single device notebook independent of `UserStateService`, so an unhydrated user on cold load can never misfile a note.
 - **Priority:** P0 · **Coverage:** `work-designation.spec.ts`
 
 ## Testability gaps (summary)
@@ -343,8 +351,6 @@ The visit write-back now performs a fourth sequenced write to the header progres
   `territories-city-filter`, `territory-list-item`) all belong to `/territories`. Every affordance here (checkbox, dialog fields, submit/cancel buttons, pencil/eraser/maps/history icons, the confirm dialog) must be selected by pt-BR text, `title` attributes, or the handful of stable ids (`#revisit-checkbox`,
   `#publisher-name`).
 - **Confirmed defects to lock in as today's behaviour, not tomorrow's fix:**
-  - UC-WORK-04 — an embedded territory without `history` (the factory default, and the default baseline
-    `seed-designation` itself) crashes the read pipeline and hangs on `Loading...` forever.
   - UC-WORK-19 — Chromium's `window.open(link, '_self')` branch means `page.waitForEvent('popup')` never fires on the default Playwright project; use `waitForURL` or stub `window.open` instead.
   - UC-WORK-21 — `shouldDesignationBlockAfterExpired: false` does **not** restore the checkbox/edit/undo controls after expiry; only the maps button responds to that setting.
   - UC-WORK-23 — completing a visit for a territory whose designation-embedded `history` doesn't carry its pre-existing visits overwrites `recentHistory` down to just the new entry, discarding older ones that are still present in the real subcollection.

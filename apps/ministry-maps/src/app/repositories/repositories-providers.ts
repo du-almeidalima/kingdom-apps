@@ -16,6 +16,8 @@ import { AuthRepository } from './auth.repository';
 import { FirebaseAuthDatasourceService } from './firebase/firebase-auth-datasource.service';
 import { NotificationRepository } from './notification.repository';
 import { FirebaseNotificationDatasourceService } from './firebase/firebase-notification-datasource.service';
+import { TerritoryNoteRepository } from './territory-note.repository';
+import { LocalStorageTerritoryNoteDatasourceService } from './local-storage/local-storage-territory-note-datasource.service';
 
 export const REPOSITORIES_PROVIDERS = [
   {
@@ -53,5 +55,9 @@ export const REPOSITORIES_PROVIDERS = [
   {
     provide: NotificationRepository,
     useClass: FirebaseNotificationDatasourceService,
+  },
+  {
+    provide: TerritoryNoteRepository,
+    useClass: LocalStorageTerritoryNoteDatasourceService,
   },
 ];

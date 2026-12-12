@@ -1,8 +1,12 @@
+import { Buffer } from 'node:buffer';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { ProfilePage } from '../page-objects/profile.page';
+import { ProfileNotesPage } from '../page-objects/profile-notes.page';
 import { ConfirmDialogPage } from '../page-objects/confirm-dialog.page';
+import { legacyNotebookKeys, storedNotes, writeStoredNotes } from '../utils/territory-notes.util';
+import { TERRITORY_NOTES_STORAGE_KEY } from '../../src/app/shared/constants';
 
 // ─── WP-24: profile page (identity card, congregation switch, logout) ────────
 
@@ -55,11 +59,12 @@ test.describe('Profile page (WP-24)', () => {
     expect(pubDoc?.['role']).toBe('PUBLISHER');
   });
 
-  test('UC-PROF-03 — Anonymous visit redirects to /login', async ({ page }) => {
-    const profilePage = new ProfilePage(page);
-    await profilePage.goto();
+  test('UC-PROF-03 — Anonymous visit renders the guest profile page', async ({ page }) => {
+    await page.goto('/profile');
 
-    await expect(page).toHaveURL(/.*\/login/);
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByTestId('profile-notes-link')).toBeVisible();
+    await expect(page.getByTestId('profile-logout-button')).toHaveCount(0);
   });
 
   // ── Congregation switch ──────────────────────────────────────────────────────
@@ -195,5 +200,203 @@ test.describe('Profile page (WP-24)', () => {
 
     expect(authenticatedPage.url()).toContain('/profile');
     await expect(profilePage.name).toHaveText('Carlos Almeida');
+  });
+});
+
+// ─── Minhas notas (/profile/notes) ───────────────────────────────────────────
+
+async function gotoProfileNotesWithNotes(page: Page, notes: Record<string, string>): Promise<void> {
+  await page.goto('/profile/notes');
+  await writeStoredNotes(page, notes);
+  await page.reload();
+  await expect(new ProfileNotesPage(page).list).toBeVisible();
+}
+
+test.describe('Minhas notas (/profile/notes)', () => {
+  test.use({ role: 'admin' });
+
+  test('UC-PROF-14 — lists Personal Notes directly with address, city, Maps and multi-line text, without expand/collapse', async ({
+    authenticatedPage,
+  }) => {
+    const firstNote = 'Essa é uma nota sobre a Jane\nEla é uma pessoa legal.';
+    await gotoProfileNotesWithNotes(authenticatedPage, {
+      'seed-territory-1': firstNote,
+      'seed-territory-2': 'John é um cara muito legal',
+      'territory-deleted-long-ago': 'Nota cujo território sumiu',
+    });
+
+    await expect(authenticatedPage.getByTestId('profile-notes-heading')).toHaveText('Minhas notas');
+    const items = authenticatedPage.getByTestId('profile-note-item');
+    await expect(items).toHaveCount(3);
+
+    const acacias = items.filter({ hasText: 'Rua das Acácias, 45 - Pinheiros' });
+    await expect(acacias.locator('.note-item__city')).toHaveText('São Paulo');
+    await expect(acacias.getByTestId('profile-note-maps')).toBeVisible();
+    await expect(acacias.locator('kingdom-apps-territory-personal-note')).toBeVisible();
+    await expect(acacias.getByTestId('profile-note')).toContainText('Essa é uma nota sobre a Jane');
+    const acaciasText = acacias.getByTestId('profile-note-text');
+    await expect(acaciasText).toHaveText('Essa é uma nota sobre a Jane Ela é uma pessoa legal.');
+    await expect.poll(() => acaciasText.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('pre-line');
+    await expect(acaciasText).toHaveAttribute('title', firstNote);
+
+    const autonomistas = items.filter({ hasText: 'Av. dos Autonomistas, 1200 - Centro' });
+    await expect(autonomistas.locator('.note-item__city')).toHaveText('Osasco');
+    await expect(autonomistas.getByTestId('profile-note-maps')).toBeVisible();
+
+    const orphan = items.filter({ hasText: 'Território não encontrado' });
+    await expect(orphan.getByTestId('profile-note-maps')).toHaveCount(0);
+    await expect(orphan.getByTestId('profile-note-text')).toHaveText('Nota cujo território sumiu');
+
+    // Note editor is inline on each card — no expand/collapse section or chevron on this page.
+    await expect(authenticatedPage.locator('[data-testid="profile-note-item"] [aria-expanded]')).toHaveCount(0);
+    await expect(authenticatedPage.getByTestId('territory-expand')).toHaveCount(0);
+  });
+
+  test('UC-PROF-14 — an empty notebook renders the empty message and backup/restore buttons', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto('/profile/notes');
+
+    await expect(authenticatedPage.getByTestId('profile-notes-empty')).toHaveText(
+      'Você ainda não salvou nenhuma nota.',
+    );
+    await expect(authenticatedPage.getByTestId('profile-notes-backup')).toBeVisible();
+    await expect(authenticatedPage.getByTestId('profile-notes-restore')).toBeVisible();
+    await expect(authenticatedPage.getByTestId('profile-note-item')).toHaveCount(0);
+  });
+
+  test('UC-PROF-18 — inline editing and clearing Personal Notes on /profile/notes saves only on the device', async ({
+    authenticatedPage,
+    db,
+  }) => {
+    await gotoProfileNotesWithNotes(authenticatedPage, {
+      'seed-territory-1': 'Texto inicial',
+      'seed-territory-2': 'Segunda nota',
+    });
+
+    const items = authenticatedPage.getByTestId('profile-note-item');
+    const target = items.filter({ hasText: 'Rua das Acácias, 45 - Pinheiros' });
+    // Territory addresses load asynchronously from cache/server — wait for both titles before reading order.
+    await expect(items.locator('.note-item__title')).toHaveCount(2);
+    const targetIndex = (await items.locator('.note-item__title').allInnerTexts()).findIndex((text) =>
+      text.includes('Rua das Acácias, 45 - Pinheiros'),
+    );
+    expect(targetIndex).toBeGreaterThanOrEqual(0);
+
+    // Edit inline: autosaves after 1s, does not reorder cards, and never touches Firestore.
+    await target.getByTestId('profile-note-edit').click();
+    const input = target.getByTestId('profile-note-input');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Texto inicial');
+
+    const edited = 'Portão verde\nTocar a campainha duas vezes';
+    await input.fill(edited);
+    await expect.poll(async () => (await storedNotes(authenticatedPage))['seed-territory-1']?.text).toBe(edited);
+
+    await target.getByTestId('profile-note-edit').click();
+    await expect(input).toBeHidden();
+    const textEl = target.getByTestId('profile-note-text');
+    await expect(textEl).toHaveAttribute('title', edited);
+    await expect(textEl).toHaveText('Portão verde Tocar a campainha duas vezes');
+    await expect.poll(() => textEl.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('pre-line');
+    await expect(items.nth(targetIndex)).toContainText('Rua das Acácias, 45 - Pinheiros');
+
+    const t1 = await db.getDoc(db.collections.territories, 'seed-territory-1');
+    expect(t1?.['note']).toBe('Prédio com portaria, falar com o porteiro.');
+
+    // Clearing removes the note from the notebook while keeping the editor open.
+    await target.getByTestId('profile-note-edit').click();
+    await input.fill('');
+    await expect.poll(async () => (await storedNotes(authenticatedPage))['seed-territory-1']).toBeUndefined();
+    await expect(target.getByTestId('profile-note-input')).toBeVisible();
+
+    await target.getByTestId('profile-note-edit').click();
+    await expect(textEl).toHaveText('Adicione uma nota pessoal sobre este território.');
+    expect(await textEl.getAttribute('title')).toBeNull();
+
+    // On the next page load the cleared note is gone from the list.
+    await authenticatedPage.reload();
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText('Av. dos Autonomistas, 1200 - Centro');
+    await expect(items.filter({ hasText: 'Rua das Acácias, 45 - Pinheiros' })).toHaveCount(0);
+  });
+
+  test('UC-PROF-16 — confirming restore replaces the notebook and refreshes the listed Personal Notes', async ({
+    authenticatedPage,
+  }) => {
+    const notesPage = new ProfileNotesPage(authenticatedPage);
+    await gotoProfileNotesWithNotes(authenticatedPage, {
+      'seed-territory-1': 'Nota anterior',
+    });
+    await expect(notesPage.items).toHaveCount(1);
+
+    const now = new Date().toISOString();
+    const backup = {
+      kind: 'territory-notes',
+      version: 1,
+      exportedAt: now,
+      notes: [{ territoryId: 'seed-territory-2', text: 'Nota restaurada do backup', createdAt: now, updatedAt: now }],
+    };
+    await notesPage.fileInput.setInputFiles({
+      name: 'ministry-maps-notas-backup.mmnotes',
+      mimeType: 'application/x-ministry-maps-notes+json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+
+    await expect(authenticatedPage.getByTestId('notes-restore-dialog')).toBeVisible();
+    await authenticatedPage.getByTestId('notes-restore-confirm').click();
+
+    await expect(authenticatedPage.getByTestId('toast-message')).toHaveText('Notas restauradas com sucesso.');
+    const items = notesPage.items;
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText('Av. dos Autonomistas, 1200 - Centro');
+    await expect(items.first().getByTestId('profile-note-text')).toHaveText('Nota restaurada do backup');
+    expect(Object.keys(await storedNotes(authenticatedPage))).toEqual(['seed-territory-2']);
+  });
+
+  test('UC-PROF-19 — legacy per-user and guest Personal Notes on the device are merged once into the device notebook', async ({
+    authenticatedPage,
+    seed,
+  }) => {
+    const baseTime = Date.parse('2026-03-01T10:00:00.000Z');
+    const makeNote = (territoryId: string, text: string, offsetMinutes: number) => ({
+      territoryId,
+      text,
+      createdAt: new Date(baseTime).toISOString(),
+      updatedAt: new Date(baseTime + offsetMinutes * 60_000).toISOString(),
+    });
+    const legacyUser = {
+      'seed-territory-1': makeNote('seed-territory-1', 'Nota antiga do usuário', 1),
+      'seed-territory-2': makeNote('seed-territory-2', 'Só existe no usuário', 2),
+    };
+    const legacyGuest = {
+      'seed-territory-1': makeNote('seed-territory-1', 'Mais nova no notebook antigo de guest', 3),
+    };
+
+    await authenticatedPage.goto('/profile/notes');
+    await authenticatedPage.evaluate(
+      ({ userKey, guestKey, userJson, guestJson }) => {
+        localStorage.setItem(userKey, userJson);
+        localStorage.setItem(guestKey, guestJson);
+      },
+      {
+        userKey: `${TERRITORY_NOTES_STORAGE_KEY}.${seed.ids.adminUser}`,
+        guestKey: `${TERRITORY_NOTES_STORAGE_KEY}.guest`,
+        userJson: JSON.stringify(legacyUser),
+        guestJson: JSON.stringify(legacyGuest),
+      },
+    );
+    await authenticatedPage.reload();
+
+    const notesPage = new ProfileNotesPage(authenticatedPage);
+    await expect(notesPage.items).toHaveCount(2);
+    await expect(
+      notesPage.itemByAddress('Rua das Acácias, 45 - Pinheiros').getByTestId('profile-note-text'),
+    ).toHaveAttribute('title', 'Mais nova no notebook antigo de guest');
+    await expect(
+      notesPage.itemByAddress('Av. dos Autonomistas, 1200 - Centro').getByTestId('profile-note-text'),
+    ).toHaveAttribute('title', 'Só existe no usuário');
+    expect(await legacyNotebookKeys(authenticatedPage)).toEqual([]);
+    expect(Object.keys(await storedNotes(authenticatedPage))).toHaveLength(2);
   });
 });

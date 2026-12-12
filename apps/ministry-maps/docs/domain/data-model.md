@@ -7,19 +7,19 @@ Everything an E2E author needs to build **realistic seeds** and write **backend 
 
 ## 1. Firestore collections
 
-| Collection                                  | Doc id                                  | Written by                                                    | Notes                                                                                                                       |
-| ------------------------------------------- | --------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `congregations`                             | auto-id (seed uses `seed-congregation`) | `/congregation` screen (`name`, `cities`, `APP_ADMIN` create) | Holds `name`, `locatedOn`, `cities[]` + `settings`. Create restricted to `APP_ADMIN`.                                       |
-| `users`                                     | **=== Firebase Auth `uid`**             | sign-in (auto-create), Users screen                           | `congregation` is a `DocumentReference`.                                                                                    |
-| `territories`                               | auto-id (`doc(collection)`)             | Territories screen, Work page write-back                      | Parent doc carries `recentHistory` + `lastVisit`.                                                                           |
-| `territories/{id}/history`                  | visit id (client-generated)             | Work page (complete/edit/undo visit)                          | **Full** visit log, one doc per visit.                                                                                      |
-| `designations`                              | auto-id                                 | Assign page                                                   | Embeds a **snapshot** of the assigned territories.                                                                          |
-| `designations_header`                       | auto-id                                 | Assign page (lazy, on first designation of a cycle)           | One `IN_PROGRESS` doc per congregation; closed by the Stop button or the daily cron.                                        |
-| `designations_header/{id}/progress/summary` | fixed id `summary`                      | Assign and anonymous Work page                                | One denormalized progress document per header; independently TTL-deleted.                                                   |
+| Collection                                  | Doc id                                  | Written by                                                    | Notes                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `congregations`                             | auto-id (seed uses `seed-congregation`) | `/congregation` screen (`name`, `cities`, `APP_ADMIN` create) | Holds `name`, `locatedOn`, `cities[]` + `settings`. Create restricted to `APP_ADMIN`.                                                         |
+| `users`                                     | **=== Firebase Auth `uid`**             | sign-in (auto-create), Users screen                           | `congregation` is a `DocumentReference`.                                                                                                      |
+| `territories`                               | auto-id (`doc(collection)`)             | Territories screen, Work page write-back                      | Parent doc carries `recentHistory` + `lastVisit`.                                                                                             |
+| `territories/{id}/history`                  | visit id (client-generated)             | Work page (complete/edit/undo visit)                          | **Full** visit log, one doc per visit.                                                                                                        |
+| `designations`                              | auto-id                                 | Assign page                                                   | Embeds a **snapshot** of the assigned territories.                                                                                            |
+| `designations_header`                       | auto-id                                 | Assign page (lazy, on first designation of a cycle)           | One `IN_PROGRESS` doc per congregation; closed by the Stop button or the daily cron.                                                          |
+| `designations_header/{id}/progress/summary` | fixed id `summary`                      | Assign and anonymous Work page                                | One denormalized progress document per header; independently TTL-deleted.                                                                     |
 | `notifications`                             | auto-id                                 | Notifications screens (`APP_ADMIN`)                           | App-wide broadcast, optionally targeted at `targetRoles` (null = all roles). Any signed-in user reads it; `status` is `ACTIVE` or `INACTIVE`. |
-| `notifications/{id}/acknowledgments`        | fixed id `summary`                      | Login queue acknowledgment flow                               | One aggregated `users` map per notification; read and deleted by `APP_ADMIN` only. Each `User` merges only their own entry. |
-| `users/{uid}/notifications`                 | notification id                         | Login queue, Profile "Notificações" history                   | The user's own acknowledged snapshot of each notification; `User` read/write only.                                          |
-| `invitation_links`                          | auto-id                                 | Users screen (invite dialog)                                  | ⚠ note the **underscore** in the collection name.                                                                           |
+| `notifications/{id}/acknowledgments`        | fixed id `summary`                      | Login queue acknowledgment flow                               | One aggregated `users` map per notification; read and deleted by `APP_ADMIN` only. Each `User` merges only their own entry.                   |
+| `users/{uid}/notifications`                 | notification id                         | Login queue, Profile "Notificações" history                   | The user's own acknowledged snapshot of each notification; `User` read/write only.                                                            |
+| `invitation_links`                          | auto-id                                 | Users screen (invite dialog)                                  | ⚠ note the **underscore** in the collection name.                                                                                             |
 
 The E2E layer re-declares these in `e2e/seed/collections.ts`
 (`db.collections.congregations | users | territories | designations | designations_header`, `db.historySubcollection === 'history'`; progress subcollection `progress`, document `summary`).
@@ -51,7 +51,7 @@ invitation_links/{linkId}        → congregation: DocumentReference on create, 
 | `id`              | `string`                   | ✔        | Also stored **inside** the document (the app writes `id` on create).                                |
 | `city`            | `string`                   | ✔        | Must be one of `congregation.cities` for the UI filter to show it.                                  |
 | `address`         | `string`                   | ✔        | Primary visible label on the list; search matches on it.                                            |
-| `note`            | `string`                   | ✔        | Shared territory `Observação`. **Gates alert-badge rendering** (see §4.4).                          |
+| `note`            | `string`                   | ✔        | Shared territory `Observação`.                                                                      |
 | `mapsLink`        | `string?`                  | ✖        | When absent the "maps" affordance is hidden.                                                        |
 | `congregationId`  | `string`                   | ✔        | Plain id. Scoping key for every list query.                                                         |
 | `isBibleStudent`  | `boolean?`                 | ✖        | Drives the bible-student badge, statistics count and a filter toggle.                               |
@@ -76,7 +76,9 @@ invitation_links/{linkId}        → congregation: DocumentReference on create, 
 | `congregationId` | `string?`            | ✖        | Plain id, stamped at write time. Enables the single collection-group statistics query (§4.7). Backfill stamps legacy docs (`functions` `backfill:history-stamps`). |
 | `territoryId`    | `string?`            | ✖        | Plain id of the parent territory document, stamped at write time alongside `congregationId`.                                                                       |
 
-Visit history has no free-text `notes` field. New visit documents, entries in the territory's `recentHistory`, and entries in a designation's `territories[].history` omit the key rather than storing an empty string. Older records may still contain it; the app neither displays nor writes it, and deleting those records is a separate cleanup. `Territory.note` remains shared address information.
+Visit history has no free-text `notes` field: visit documents, entries in the territory's `recentHistory` and entries in a designation's `territories[].history` omit the key. `Territory.note` remains the shared `Observação` of the territory.
+
+Personal Notes are not part of this model: they are kept only on the publisher's own device and never sent to the server (see [`../features/profile.md`](../features/profile.md)).
 
 ### 2.3 `Designation` / `DesignationTerritory` — `src/models/designation.ts`
 
@@ -277,12 +279,10 @@ can legitimately show an address that no longer exists in `territories`. The vis
 Because `recentHistory` is omitted but `history` is not, an embedded designation territory may carry a
 `history` array. The Work page uses it to decide whether to show the history affordance — a designation territory built without `history` entries therefore hides that button (see `UC-WORK` entries).
 
-> **⚠ The `history` field is mandatory in practice.** `FirebaseDesignationDatasourceService`'s read
-> converter runs `t.history.map(...)` on every embedded territory **without a null-guard**, so a designation
-> whose embedded territory has no `history` field makes `/work/:id` throw inside the `docData$` pipeline and
-> hang on its loading state (`UC-WORK-04`). Always seed `history: []` (empty array is fine) on every
-> `buildDesignationTerritory`. The **default baseline `seed-designation` omits it**, so it cannot be opened
-> as-is — see §5.
+> **`history` is optional on read.** `FirebaseDesignationDatasourceService`'s converter maps
+> `t.history?.map(...) ?? []`, so a legacy designation whose embedded territory omits `history` loads normally
+> on `/work/:id` with an empty visit history. `buildDesignationTerritory()` also defaults `history: []`. The
+> baseline `seed-designation` is expired and blocking (`expiresAt` in 2024) — see §5.
 
 ### 4.2.1 The visit write-back is fire-and-forget
 
@@ -302,9 +302,10 @@ and the underlying promise is created **eagerly** when the method is called. Con
 - Drag-and-drop reorder rewrites `positionIndex` for the affected territories via `batchUpdate`
   (a Firestore transaction).
 
-### 4.4 Alerts depend on `note`
+### 4.4 Territory note, Alerts, and Personal Notes
 
-The alert badges (bible student / recently moved / unresolved "not answered") are rendered inside a block that is only shown when the territory has a non-empty `note`. **⚠ suspected defect** — seeds for badge assertions must therefore always set a `note`.
+The Territory `note` (`Observação`) and a publisher's Personal Note are separate data: `note` is stored on the Territory document and edited via Territory CRUD, while Personal Notes live only on the publisher's device and are never sent to Firestore.
+Alert badges (`isBibleStudent`, `MOVED`, `Revisita`, `ASKED_TO_NOT_VISIT_AGAIN`) depend only on `isBibleStudent` and `recentHistory`, not on `note`.
 
 ### 4.5 Identity
 
@@ -380,10 +381,10 @@ Applied automatically before **every** test by the `resetAndSeed` auto fixture (
 
 Baseline counts: `congregations 1`, `users 8`, `territories 3`, `designations 1`, history docs `2 + 1 + 1`.
 
-> The baseline designation is **expired, blocking, and unopenable**: its embedded territory is built by
-> `buildDesignationTerritory` without a `history` field, which breaks the read converter (§4.2). Any
-> `/work/:id` test must seed its own designation with a future `expiresAt` **and** `history: []` (or real
-> entries) on every embedded territory; do not reuse `seed.ids.designation` as-is.
+> The baseline designation is **expired and blocking** (`expiresAt` 2024-03-08,
+> `shouldDesignationBlockAfterExpired: true`). Any `/work/:id` test that needs an active, openable link must
+> seed its own designation with a future `expiresAt` rather than reusing `seed.ids.designation` (`history`
+> defaults to `[]` from `buildDesignationTerritory`).
 
 Every seeded user gets an Auth emulator account with `DEFAULT_PASSWORD = 'test-password-123'`, and
 `signInAs` mints custom tokens for `ROLE_UIDS` — `admin` → `seed-user-admin`,

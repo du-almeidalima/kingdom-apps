@@ -30,7 +30,7 @@
             [ngModel]="hasAlreadyBeenSelected(territory.id)"
             [disabled]="isTerritoryAssigned(territory.id)"
             (ngModelChange)="handleTerritoryCheck($event, territory)"
-            (assignedClick)="handleAssignedTerritoryClick(territory.id)"
+            (resendRequested)="handleResendDesignation(territory.id)"
           >
           </kingdom-apps-territory-checkbox>
         }

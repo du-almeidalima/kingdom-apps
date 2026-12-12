@@ -46,14 +46,14 @@ max is `2` — UC-TERR-17); `Rua Via Leve, 22 - Jardim` has `city === 'Osasco'` 
 `settings.shouldDesignationBlockAfterExpired === true` (copied from the congregation — UC-ASSIGN-15);
 `territories` has exactly **3** entries (`Rua Nova Jornada…`, `Rua das Acácias…`, `Rua Via Leve…`), every
 entry `status === 'PENDING'`, every entry **has** a `history` key and **lacks** `recentHistory`
-(UC-ASSIGN-16 — this is also what keeps `/work/:id` openable, per UC-WORK-04).
+(UC-ASSIGN-16).
 
 ### Leg 3 — Admin builds designation D2 with a deliberate overlap
 
 7. `page.reload()` on `/territories/assign` (the full reload resets the component's session state —
    `selectedTerritoriesModel` plus the `assignedDesignations` map (`designationId → territoryIds`) —
    see UC-ASSIGN-17 — making the just-assigned territories tickable again; without the reload they
-   render checked-and-disabled and tapping one would re-send that designation's share link,
+   render checked-and-disabled, with `Reenviar` in their expanded details to re-send that designation's share link,
    UC-ASSIGN-25).
 8. City `São Paulo`: tick `Rua das Acácias, 45 - Pinheiros` (**again — the overlap**) and
    `Rua Harmonia, 300 - Vila Madalena` (`seed-territory-3`). Submit as in step 6; capture `D2`.
@@ -106,8 +106,8 @@ new visit came only from D1).
 - The WhatsApp popup capture (step 6) uses the technique documented in UC-ASSIGN-19; the Firestore fallback
   is the robust default — assert the popup URL **shape** only if the journey's scope includes the
   share-link composition itself.
-- Do **not** reuse `seed.ids.designation` as one of the two links: it is expired, blocking, and unopenable
-  (UC-WORK-04, [`../domain/data-model.md §5`](../domain/data-model.md#5-default-e2e-baseline-seed)).
+- Do **not** reuse `seed.ids.designation` as one of the two links: it is expired and blocking
+  ([`../domain/data-model.md §5`](../domain/data-model.md#5-default-e2e-baseline-seed)).
 
 ## Sources
 
