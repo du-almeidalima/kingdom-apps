@@ -58,8 +58,9 @@ describe('ChipComponent & ChipListComponent', () => {
       { onRemoved: removedSpy },
     );
 
-    const removeBtn = ngMocks.find(fixture, '[data-testid="chip-remove"]');
-    ngMocks.trigger(removeBtn, 'keydown.enter');
+    // Native buttons activate Enter/Space as a click, so clicking is the activation path
+    const removeBtn = ngMocks.find(fixture, '[data-testid="chip-remove"]').nativeElement as HTMLButtonElement;
+    removeBtn.click();
     expect(removedSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -88,7 +89,6 @@ describe('ChipComponent & ChipListComponent', () => {
     expect(removeBtn.disabled).toBe(true);
 
     removeBtn.click();
-    ngMocks.trigger(ngMocks.find(fixture, '[data-testid="chip-remove"]'), 'keydown.enter');
     expect(removedSpy).not.toHaveBeenCalled();
   });
 

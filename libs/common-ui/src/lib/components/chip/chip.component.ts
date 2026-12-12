@@ -21,8 +21,6 @@ import { IconComponent } from '../icon/icon.component';
           [disabled]="disabled()"
           [attr.aria-label]="computedRemoveLabel()"
           (click)="handleRemove($event)"
-          (keydown.enter)="handleRemove($event)"
-          (keydown.space)="handleRemove($event)"
         >
           <lib-icon class="chip__remove-icon" icon="x-mark-lined" fillColor="currentColor" />
         </button>

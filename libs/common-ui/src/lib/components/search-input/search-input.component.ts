@@ -17,15 +17,14 @@ import { IconComponent } from '../icon/icon.component';
         class="search-input__input"
         type="search"
         placeholder="Pesquisar Território"
-        aria-labelledby="search-icon"
+        aria-label="Pesquisar Território"
         [formControl]="searchControl"
         #searchControlTemplate
       />
       <lib-icon
         icon="magnifier-lined"
         class="search-input__icon"
-        id="search-icon"
-        aria-label="Pesquisar Território"
+        aria-hidden="true"
         (click)="searchControlTemplate.focus()"
         fillColor="currentColor"
       />

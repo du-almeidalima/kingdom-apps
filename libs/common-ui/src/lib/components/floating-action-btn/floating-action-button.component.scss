@@ -4,8 +4,9 @@ $size: 6rem;
 
 :host {
   position: fixed;
-  bottom: 3rem;
-  right: 4rem;
+  // Safe-area insets keep the FAB clear of notches and home indicators
+  bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+  right: calc(4rem + env(safe-area-inset-right, 0px));
 
   display: flex;
   justify-content: center;

@@ -22,7 +22,7 @@ export type ConfirmDialogData = {
       <p class="t-body1" [innerHTML]="bodyText"></p>
       <lib-dialog-footer>
         <div class="flex justify-end gap-4">
-          <button lib-button data-testid="confirm-dialog-cancel" (click)="handleCancel(false)" [tabIndex]="1">
+          <button lib-button data-testid="confirm-dialog-cancel" (click)="handleCancel(false)">
             Cancelar
           </button>
           <button lib-button btnType="primary" data-testid="confirm-dialog-confirm" (click)="handleCancel(true)">

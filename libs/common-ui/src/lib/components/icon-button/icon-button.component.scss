@@ -7,6 +7,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  position: relative;
 
   width: $size;
   height: $size;
@@ -34,5 +35,14 @@
   &:disabled {
     color: var(--kui-color-text-disabled, #{variables.$text-low});
     cursor: not-allowed;
+  }
+
+  // 3rem < the 44px touch target; extend the hit area with an invisible pseudo-element
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.7rem;
+    }
   }
 }

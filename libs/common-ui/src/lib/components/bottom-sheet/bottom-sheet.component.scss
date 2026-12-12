@@ -23,6 +23,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    animation: none;
+  }
+}
+
 .bottom-sheet {
   display: flex;
   flex: 1 1 auto;

@@ -19,6 +19,7 @@
   min-height: 0;
   min-width: 100%;
   overflow: hidden;
+  overscroll-behavior: contain;
 
   border: 0;
   border-radius: 4px;

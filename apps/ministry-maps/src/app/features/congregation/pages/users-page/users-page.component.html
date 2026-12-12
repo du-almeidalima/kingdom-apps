@@ -5,7 +5,7 @@
       <lib-spinner [height]="'5rem'" [width]="'5rem'" class="mx-auto" />
     </div>
   } @else {
-    <ul class="list-none" data-testid="users-list">
+    <ul class="list-none pb-56" data-testid="users-list">
       @for (user of users(); track user.id) {
         <li class="[&:not(:first-child)]:mt-3">
           <kingdom-apps-user-list-item

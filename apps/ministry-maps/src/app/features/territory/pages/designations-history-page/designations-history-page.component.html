@@ -1,4 +1,4 @@
-<div class="container">
+<div class="container pb-32">
   <h2 class="t-headline2 mb-8" data-testid="designations-history-heading">Histórico de designações</h2>
 
   @if (isLoading()) {
@@ -15,17 +15,18 @@
     </ul>
 
     @if (hasMore()) {
-      <button
-        type="button"
-        lib-button
-        btnType="secondary"
-        class="mt-6"
-        data-testid="designations-history-load-more"
-        [disabled]="isLoadingMore()"
-        (click)="handleLoadMore()"
-      >
-        Carregar mais
-      </button>
+      <div class="mt-6 flex justify-center">
+        <button
+          type="button"
+          lib-button
+          btnType="secondary"
+          data-testid="designations-history-load-more"
+          [disabled]="isLoadingMore()"
+          (click)="handleLoadMore()"
+        >
+          Carregar mais
+        </button>
+      </div>
     }
   } @else {
     <p class="t-body2" data-testid="designations-history-empty">
