@@ -6,6 +6,7 @@ import { MockBuilder, MockRender, ngMocks } from 'ng-mocks';
 import { WorkItemComponent } from './work-item.component';
 import { territoryMockBuilder } from '../../../../../test/mocks/models/territory.mock';
 import { DesignationStatusEnum } from '../../../../../models/enums/designation-status';
+import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
 import { TerritoryNotesBO } from '../../../territory/bo/territory-notes/territory-notes.bo';
 import {
   EMPTY_PERSONAL_NOTE_PLACEHOLDER,
@@ -47,9 +48,14 @@ describe('WorkItemComponent', () => {
     expect(fixture.point.componentInstance).toBeTruthy();
   });
 
-  it('omits the Observação subtitle when empty so the city sits right under the address', () => {
+  it('keeps the city in the footer and omits the Observação subtitle when empty', () => {
     const fixture = MockRender(WorkItemComponent, { territory: { ...territory, note: '' } });
     expect(ngMocks.findAll(fixture, '.work-item__subtitle')).toHaveLength(0);
+
+    const title = ngMocks.find(fixture, '.work-item__title').nativeElement as HTMLElement;
+    const footer = ngMocks.find(fixture, '.work-item__footer').nativeElement as HTMLElement;
+    expect(title.textContent?.trim()).toBe(territory.address);
+    expect(footer.querySelector('.work-item__city')?.textContent).toBe(territory.city);
 
     fixture.componentRef.setInput('territory', { ...territory, note: 'Jane' });
     fixture.detectChanges();
@@ -94,5 +100,34 @@ describe('WorkItemComponent', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('keeps history as an icon button inside the footer buttons next to Maps, only with history, and opens the dialog on click', () => {
+    const withoutHistory = MockRender(WorkItemComponent, {
+      territory: { ...territory, history: [], mapsLink: 'https://maps.example/1' },
+    });
+    expect(ngMocks.findAll(withoutHistory, '[data-testid="work-item-history"]')).toHaveLength(0);
+
+    const history = [{ id: 'H1', visitOutcome: VisitOutcomeEnum.SPOKE, isRevisit: false, date: new Date() }];
+    const fixture = MockRender(WorkItemComponent, {
+      territory: { ...territory, status: DesignationStatusEnum.DONE, history, mapsLink: 'https://maps.example/1' },
+    });
+    fixture.detectChanges();
+
+    const buttonsContainer = ngMocks.find(fixture, '.work-item__buttons-container').nativeElement as HTMLElement;
+    const noteEl = ngMocks.find(fixture, '[data-testid="work-item-note"]').nativeElement as HTMLElement;
+    const historyDebug = ngMocks.find(fixture, '[data-testid="work-item-history"]');
+    const historyEl = historyDebug.nativeElement as HTMLElement;
+
+    expect(historyEl.parentElement).toBe(buttonsContainer);
+    expect(ngMocks.findAll(fixture, '.work-item__buttons-container > button')).toHaveLength(3);
+    expect(noteEl.compareDocumentPosition(historyEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ngMocks.findAll(fixture, '.work-item__history')).toHaveLength(0);
+    expect(historyDebug.nativeElement.tagName.toLowerCase()).toBe('button');
+    expect(historyEl.textContent?.trim()).toBe('');
+    expect(historyEl.querySelector('lib-icon')?.getAttribute('icon')).toBe('time-17');
+
+    ngMocks.click(historyDebug);
+    expect(ngMocks.get(Dialog).open).toHaveBeenCalledTimes(1);
   });
 });

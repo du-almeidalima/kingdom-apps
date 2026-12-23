@@ -6,7 +6,6 @@ import { Observable, of, Subject } from 'rxjs';
 
 import { Territory, TerritoryIcon } from '../../../../../models/territory';
 import { AUTOSAVE_DEBOUNCE_MS } from '../../../../shared/constants';
-import { shareOrDownloadFile } from '../../../../shared/utils/save-file';
 import { TerritoryNoteRepository } from '../../../../repositories/territory-note.repository';
 import { TerritoryRepository } from '../../../../repositories/territories.repository';
 import { TerritoryNoteRepositoryMock } from '../../../../../test/mocks';
@@ -14,10 +13,6 @@ import { TerritoryNotesBO } from '../../../territory/bo/territory-notes/territor
 import { EMPTY_PERSONAL_NOTE_PLACEHOLDER } from '../../../territory/components/territory-personal-note/territory-personal-note.component';
 import { TerritoryPersonalNoteComponent } from '../../../territory/components/territory-personal-note/territory-personal-note.component';
 import { ProfileNotesPageComponent } from './profile-notes-page.component';
-
-jest.mock('../../../../shared/utils/save-file', () => ({
-  shareOrDownloadFile: jest.fn().mockResolvedValue('downloaded'),
-}));
 
 const territory = (id: string, mapsLink?: string): Territory => ({
   id,
@@ -55,14 +50,9 @@ describe('ProfileNotesPageComponent', () => {
   };
 
   beforeEach(() => {
-    jest.mocked(shareOrDownloadFile).mockClear().mockResolvedValue('downloaded');
     noteRepository = new TerritoryNoteRepositoryMock();
     getByIdsFromCache = jest.fn().mockReturnValue(of([]));
     getByIds = jest.fn().mockReturnValue(of([]));
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
   });
 
   beforeEach(() =>
@@ -94,10 +84,14 @@ describe('ProfileNotesPageComponent', () => {
       .nativeElement as HTMLButtonElement;
     expect(backupButton.classList.contains('icon-button')).toBe(true);
     expect(backupButton.getAttribute('aria-label')).toBe('Fazer backup');
-    expect(backupButton.querySelector('lib-icon')?.getAttribute('icon')).toBe('download-20');
+    const backupIcon = backupButton.querySelector('lib-icon') as HTMLElement;
+    expect(backupIcon.getAttribute('icon')).toBe('download-20');
+    expect(backupIcon.classList.contains('notes-restore-icon')).toBe(false);
     expect(restoreButton.classList.contains('icon-button')).toBe(true);
     expect(restoreButton.getAttribute('aria-label')).toBe('Restaurar backup');
-    expect(restoreButton.querySelector('lib-icon')?.getAttribute('icon')).toBe('cloud-upload-thin');
+    const restoreIcon = restoreButton.querySelector('lib-icon') as HTMLElement;
+    expect(restoreIcon.getAttribute('icon')).toBe('download-20');
+    expect(restoreIcon.classList.contains('notes-restore-icon')).toBe(true);
   });
 
   it('lists every Personal Note directly with address, city and Maps button, without expand/collapse', () => {
@@ -233,27 +227,56 @@ describe('ProfileNotesPageComponent', () => {
     expect(noteTextEls(fixture)[0].textContent).toBe('Nota do backup');
   });
 
-  describe('backup', () => {
-    it('delegates Fazer backup to shareOrDownloadFile with the .mmnotes blob and a .txt text/plain alternative', () => {
+  it('Fazer backup downloads the .mmnotes file directly without opening the native share sheet', () => {
+    const originalShareDescriptor = Object.getOwnPropertyDescriptor(navigator, 'share');
+    const shareSpy = jest.fn();
+    Object.defineProperty(navigator, 'share', { configurable: true, value: shareSpy });
+    const originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    const createObjectUrlSpy = jest.fn().mockReturnValue('blob:mock-notes');
+    const revokeObjectUrlSpy = jest.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrlSpy });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrlSpy });
+    let downloadedFileName = '';
+    let clickedHref = '';
+    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      downloadedFileName = this.download;
+      clickedHref = this.href;
+    });
+
+    const restoreProperty = (target: object, key: string, descriptor?: PropertyDescriptor) => {
+      if (descriptor) {
+        Object.defineProperty(target, key, descriptor);
+      } else {
+        Reflect.deleteProperty(target, key);
+      }
+    };
+
+    try {
       seedNote('T1', 'Nota para backup');
       const fixture = render();
+      fixture.detectChanges();
 
       ngMocks.click(ngMocks.find(fixture, '[data-testid="profile-notes-backup"]'));
 
-      expect(shareOrDownloadFile).toHaveBeenCalledTimes(1);
-      const [blob, options] = jest.mocked(shareOrDownloadFile).mock.calls[0];
-      expect(blob).toBeInstanceOf(Blob);
-      expect(blob.type).toBe('application/x-ministry-maps-notes+json');
-      expect(options.fileName).toMatch(/^ministry-maps-notas-\d{4}-\d{2}-\d{2}\.mmnotes$/);
-      expect(options.shareAlternatives).toEqual([
-        { fileName: options.fileName.replace('.mmnotes', '.txt'), type: 'text/plain' },
-      ]);
-      expect(options.strategy).toBeUndefined();
+      expect(shareSpy).not.toHaveBeenCalled();
+      expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+      expect(createObjectUrlSpy.mock.calls[0][0]).toBeInstanceOf(Blob);
+      expect((createObjectUrlSpy.mock.calls[0][0] as Blob).type).toBe('application/x-ministry-maps-notes+json');
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(downloadedFileName).toMatch(/^ministry-maps-notas-\d{4}-\d{2}-\d{2}\.mmnotes$/);
+      expect(clickedHref).toContain('blob:mock-notes');
+      expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:mock-notes');
 
       const input = ngMocks.find(fixture, '[data-testid="profile-notes-file-input"]').nativeElement as HTMLInputElement;
-      expect(input.accept).toContain('.mmnotes');
-      expect(input.accept).toContain('.txt');
-      expect(input.accept).toContain('application/octet-stream');
-    });
+      expect(input.accept).toBe('.mmnotes');
+    } finally {
+      jest.restoreAllMocks();
+      restoreProperty(navigator, 'share', originalShareDescriptor);
+      restoreProperty(URL, 'createObjectURL', originalCreateObjectUrl);
+      restoreProperty(URL, 'revokeObjectURL', originalRevokeObjectUrl);
+    }
   });
 });

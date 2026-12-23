@@ -1,5 +1,10 @@
 @use 'libs/common-ui/src/lib/styles/abstract/variables';
 
+// Plain CSS rotation: Tailwind transform utilities rely on --tw-* vars from preflight, which is not loaded.
+.notes-restore-icon {
+  transform: rotate(180deg);
+}
+
 .note-item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

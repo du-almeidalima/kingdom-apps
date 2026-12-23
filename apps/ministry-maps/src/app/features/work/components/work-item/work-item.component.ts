@@ -58,48 +58,54 @@ import { TerritoryPersonalNoteComponent } from '../../../territory/components/te
       </label>
       <!-- Content -->
       <div class="work-item__content-container">
-        <!-- Icon -->
-        <lib-icon
-          class="work-item__icon"
-          [ngClass]="{ 'work-item__icon--large': isIconLarge() }"
-          [fillColor]="iconColor"
-          [icon]="icon()"
-        />
-        <!-- Title, optional Observação and City -->
-        <div class="work-item__title-subtitle-container">
-          <h3 class="work-item__title">{{ territory().address }}</h3>
-          @if (territory().note) {
-            <span class="work-item__subtitle">{{ territory().note }}</span>
-          }
-          <span class="work-item__city">{{ territory().city }}</span>
-        </div>
-        <div class="work-item__buttons-container">
-          @if (territory().status === DesignationStatusEnum.DONE) {
-            <button lib-icon-button data-testid="work-item-edit" [disabled]="disabled()" (click)="handleEdit()">
-              <lib-icon [fillColor]="disabled() ? disabledColor : buttonIconColor" icon="pencil-lined" />
-            </button>
-          }
-          @if (territory().mapsLink; as mapsLink) {
-            <button
-              lib-icon-button
-              data-testid="work-item-maps"
-              [disabled]="blocked()"
-              (click)="handleOpenMaps(mapsLink)"
-            >
-              <lib-icon [fillColor]="blocked() ? disabledColor : buttonIconColor" icon="map-5" />
-            </button>
-          }
-          @if (territory().history?.length) {
-            <button lib-icon-button data-testid="work-item-history" (click)="handleOpenHistory()">
-              <lib-icon [fillColor]="buttonIconColor" icon="time-17" />
-            </button>
-          }
+        <!-- List Tile -->
+        <div class="work-item__list-tile">
+          <!-- Icon -->
+          <lib-icon
+            class="work-item__icon"
+            [ngClass]="{ 'work-item__icon--large': isIconLarge() }"
+            [fillColor]="iconColor"
+            [icon]="icon()"
+          />
+          <!-- Title and Subtitle -->
+          <div class="work-item__title-subtitle-container">
+            <h3 class="work-item__title">{{ territory().address }}</h3>
+            @if (territory().note) {
+              <span class="work-item__subtitle">{{ territory().note }}</span>
+            }
+          </div>
         </div>
         <kingdom-apps-territory-personal-note
           class="work-item__personal-note"
           [territoryId]="territory().id"
           testIdPrefix="work-item"
         />
+        <!-- Footer -->
+        <div class="work-item__footer">
+          <span class="work-item__city">{{ territory().city }}</span>
+          <div class="work-item__buttons-container">
+            @if (territory().status === DesignationStatusEnum.DONE) {
+              <button lib-icon-button data-testid="work-item-edit" [disabled]="disabled()" (click)="handleEdit()">
+                <lib-icon [fillColor]="disabled() ? disabledColor : buttonIconColor" icon="pencil-lined" />
+              </button>
+            }
+            @if (territory().mapsLink; as mapsLink) {
+              <button
+                lib-icon-button
+                data-testid="work-item-maps"
+                [disabled]="blocked()"
+                (click)="handleOpenMaps(mapsLink)"
+              >
+                <lib-icon [fillColor]="blocked() ? disabledColor : buttonIconColor" icon="map-5" />
+              </button>
+            }
+            @if (territory().history?.length) {
+              <button lib-icon-button data-testid="work-item-history" (click)="handleOpenHistory()">
+                <lib-icon [fillColor]="buttonIconColor" icon="time-17" />
+              </button>
+            }
+          </div>
+        </div>
       </div>
     </div>
   `,

@@ -68,7 +68,11 @@ test.describe('Work designation — opening', () => {
 
     await expect(workPage.loading).toBeHidden();
     await expect(workPage.territoriesHeading).toBeVisible();
-    await expect(workPage.itemByAddress('Rua das Flores, 123')).toBeVisible();
+    const row = workPage.itemByAddress('Rua das Flores, 123');
+    await expect(row).toBeVisible();
+    await expect(row.locator('.work-item__title')).toHaveText('Rua das Flores, 123');
+    await expect(row.locator('.work-item__footer .work-item__city')).toHaveText('São Paulo');
+    await expect(row.locator('.work-item__buttons-container')).toHaveCSS('flex-direction', 'row');
     expect(page.url()).toContain(`/work/${designationId}`);
 
     const doc = await db.getDoc(db.collections.designations, designationId);
@@ -666,9 +670,13 @@ test.describe('Work designation — conditional affordances', () => {
     const row1 = workPage.itemByAddress('Rua Sem Histórico, 1');
     await expect(row1.getByTestId('work-item-history')).toHaveCount(0);
 
-    // Row with history HAS history button
+    // Row with history HAS the icon-only history button in the horizontal footer buttons
     const row2 = workPage.itemByAddress('Rua Com Histórico, 2');
     await expect(row2.getByTestId('work-item-history')).toBeVisible();
+    await expect(
+      row2.locator('.work-item__footer .work-item__buttons-container').getByTestId('work-item-history'),
+    ).toBeVisible();
+    await expect(row2.locator('.work-item__buttons-container')).toHaveCSS('flex-direction', 'row');
 
     // Click history, dialog opens
     await row2.getByTestId('work-item-history').click();

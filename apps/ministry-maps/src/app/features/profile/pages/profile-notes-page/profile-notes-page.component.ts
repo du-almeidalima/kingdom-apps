@@ -7,7 +7,7 @@ import { finalize, tap } from 'rxjs';
 import { Territory } from '../../../../../models/territory';
 import mapTerritoryIcon from '../../../../shared/utils/territory-icon-mapper';
 import openGoogleMapsHandler from '../../../../shared/utils/open-google-maps';
-import { shareOrDownloadFile } from '../../../../shared/utils/save-file';
+import { downloadFile } from '../../../../shared/utils/save-file';
 import {
   summarizeNotes,
   TERRITORY_NOTES_BACKUP_EXTENSION,
@@ -46,8 +46,7 @@ export class ProfileNotesPageComponent implements OnInit {
   private readonly resolvedTerritoryIds = signal<ReadonlySet<string>>(new Set());
 
   protected readonly mapTerritoryIcon = mapTerritoryIcon;
-  // application/octet-stream maps to public.data on iOS, which otherwise drops unknown extensions like .mmnotes.
-  protected readonly acceptedFileTypes = `${TERRITORY_NOTES_BACKUP_EXTENSION},.txt,text/plain,application/octet-stream`;
+  protected readonly acceptedFileTypes = TERRITORY_NOTES_BACKUP_EXTENSION;
   protected readonly entries = computed(() =>
     this.territoryIds().map((territoryId) => ({
       territoryId,
@@ -61,14 +60,9 @@ export class ProfileNotesPageComponent implements OnInit {
     this.consumeLaunchedFile();
   }
 
-  protected async handleBackup(): Promise<void> {
+  protected handleBackup(): void {
     const { blob, fileName } = this.notesBO.createBackup();
-
-    await shareOrDownloadFile(blob, {
-      fileName,
-      // Chromium's Web Share allowlist rejects .mmnotes and .json but accepts .txt; parseBackup reads either.
-      shareAlternatives: [{ fileName: fileName.replace(TERRITORY_NOTES_BACKUP_EXTENSION, '.txt'), type: 'text/plain' }],
-    });
+    downloadFile(blob, fileName);
   }
 
   protected async handleFileSelected(event: Event): Promise<void> {
