@@ -513,7 +513,7 @@ outcome — only bible-student, `MOVED` (unresolved), `ASKED_TO_NOT_VISIT_AGAIN`
   the list-item `⋮` trigger and its menu items (`Editar`/`Histórico`/`Mudou`/
   `Revisita`/`Não Visitar`/`Apagar`), the FAB, and every field in the create/edit,
   delete, move-alert, generic-alert and history dialogs.
-- Native/browser obstacles: CSV export uses a synthetic `<a download>` + `URL.createObjectURL` click,
+- Native/browser obstacles: CSV export uses a synthetic `<a download>` + `URL.createObjectURL` click (via shared `downloadFile` in `shared/utils/save-file.ts`),
   requiring `page.waitForEvent('download')`; drag-and-drop uses Angular CDK's pointer-event-based
   dragging, requiring a manual `mouse.down()/move()/up()` sequence (no native HTML5 drag events, so
   `dragTo()` will not work); there is no `mapsLink`/`window.open` affordance on this screen at all

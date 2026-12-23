@@ -5,6 +5,7 @@ import { VisitOutcomeEnum } from '../../../../../models/enums/visit-outcome';
 import type { Territory } from '../../../../../models/territory';
 import { TerritoryRepository } from '../../../../repositories/territories.repository';
 import { TerritoryIconTranslatorPipe } from '../../../../shared/pipes/territory-icon-translator/territory-icon-translator.pipe';
+import { downloadFile } from '../../../../shared/utils/save-file';
 import { UserStateService } from '../../../../state/user.state.service';
 import { buildXlsxWorkbook, sanitizeCellText, XLSX_MIME_TYPE } from './xlsx-workbook';
 
@@ -145,16 +146,7 @@ export class TerritoryCsvExporterBO {
 
   private triggerDownload(blob: Blob, extension: TerritoryExportFormat): void {
     const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    const fileName = `mm-territorios-${timestamp}.${extension}`;
-
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadFile(blob, `mm-territorios-${timestamp}.${extension}`);
   }
 
   /**

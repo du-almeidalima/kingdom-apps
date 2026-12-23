@@ -6,6 +6,7 @@ import { Observable, of, Subject } from 'rxjs';
 
 import { Territory, TerritoryIcon } from '../../../../../models/territory';
 import { AUTOSAVE_DEBOUNCE_MS } from '../../../../shared/constants';
+import { shareOrDownloadFile } from '../../../../shared/utils/save-file';
 import { TerritoryNoteRepository } from '../../../../repositories/territory-note.repository';
 import { TerritoryRepository } from '../../../../repositories/territories.repository';
 import { TerritoryNoteRepositoryMock } from '../../../../../test/mocks';
@@ -13,6 +14,10 @@ import { TerritoryNotesBO } from '../../../territory/bo/territory-notes/territor
 import { EMPTY_PERSONAL_NOTE_PLACEHOLDER } from '../../../territory/components/territory-personal-note/territory-personal-note.component';
 import { TerritoryPersonalNoteComponent } from '../../../territory/components/territory-personal-note/territory-personal-note.component';
 import { ProfileNotesPageComponent } from './profile-notes-page.component';
+
+jest.mock('../../../../shared/utils/save-file', () => ({
+  shareOrDownloadFile: jest.fn().mockResolvedValue('downloaded'),
+}));
 
 const territory = (id: string, mapsLink?: string): Territory => ({
   id,
@@ -50,9 +55,14 @@ describe('ProfileNotesPageComponent', () => {
   };
 
   beforeEach(() => {
+    jest.mocked(shareOrDownloadFile).mockClear().mockResolvedValue('downloaded');
     noteRepository = new TerritoryNoteRepositoryMock();
     getByIdsFromCache = jest.fn().mockReturnValue(of([]));
     getByIds = jest.fn().mockReturnValue(of([]));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   beforeEach(() =>
@@ -221,5 +231,29 @@ describe('ProfileNotesPageComponent', () => {
     expect(items(fixture)).toHaveLength(1);
     expect(ngMocks.formatText(items(fixture)[0])).toContain('Rua T3');
     expect(noteTextEls(fixture)[0].textContent).toBe('Nota do backup');
+  });
+
+  describe('backup', () => {
+    it('delegates Fazer backup to shareOrDownloadFile with the .mmnotes blob and a .txt text/plain alternative', () => {
+      seedNote('T1', 'Nota para backup');
+      const fixture = render();
+
+      ngMocks.click(ngMocks.find(fixture, '[data-testid="profile-notes-backup"]'));
+
+      expect(shareOrDownloadFile).toHaveBeenCalledTimes(1);
+      const [blob, options] = jest.mocked(shareOrDownloadFile).mock.calls[0];
+      expect(blob).toBeInstanceOf(Blob);
+      expect(blob.type).toBe('application/x-ministry-maps-notes+json');
+      expect(options.fileName).toMatch(/^ministry-maps-notas-\d{4}-\d{2}-\d{2}\.mmnotes$/);
+      expect(options.shareAlternatives).toEqual([
+        { fileName: options.fileName.replace('.mmnotes', '.txt'), type: 'text/plain' },
+      ]);
+      expect(options.strategy).toBeUndefined();
+
+      const input = ngMocks.find(fixture, '[data-testid="profile-notes-file-input"]').nativeElement as HTMLInputElement;
+      expect(input.accept).toContain('.mmnotes');
+      expect(input.accept).toContain('.txt');
+      expect(input.accept).toContain('application/octet-stream');
+    });
   });
 });

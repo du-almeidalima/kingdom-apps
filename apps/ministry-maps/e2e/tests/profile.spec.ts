@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
@@ -319,6 +320,70 @@ test.describe('Minhas notas (/profile/notes)', () => {
     await expect(items).toHaveCount(1);
     await expect(items.first()).toContainText('Av. dos Autonomistas, 1200 - Centro');
     await expect(items.filter({ hasText: 'Rua das Acácias, 45 - Pinheiros' })).toHaveCount(0);
+  });
+
+  test('UC-PROF-15 — Fazer backup downloads a .mmnotes file on desktop and restores from it', async ({
+    authenticatedPage,
+  }) => {
+    const notesPage = new ProfileNotesPage(authenticatedPage);
+    await gotoProfileNotesWithNotes(authenticatedPage, { 'seed-territory-1': 'Nota salva no aparelho' });
+    await expect(notesPage.items).toHaveCount(1);
+
+    const [download] = await Promise.all([authenticatedPage.waitForEvent('download'), notesPage.backupButton.click()]);
+    expect(download.suggestedFilename()).toMatch(/^ministry-maps-notas-\d{4}-\d{2}-\d{2}\.mmnotes$/);
+
+    const downloadPath = await download.path();
+    expect(downloadPath).toBeTruthy();
+    const backupFilePath = downloadPath as string;
+    const backup = JSON.parse(await readFile(backupFilePath, 'utf-8'));
+    expect(backup.kind).toBe('territory-notes');
+    expect(backup.version).toBe(1);
+    expect(backup.notes).toHaveLength(1);
+    expect(backup.notes[0]).toMatchObject({ territoryId: 'seed-territory-1', text: 'Nota salva no aparelho' });
+
+    // Change the notebook, then restore from the downloaded file.
+    await writeStoredNotes(authenticatedPage, { 'seed-territory-2': 'Outra nota' });
+    await authenticatedPage.reload();
+    await notesPage.fileInput.setInputFiles(backupFilePath);
+    await expect(authenticatedPage.getByTestId('notes-restore-dialog')).toBeVisible();
+    await authenticatedPage.getByTestId('notes-restore-confirm').click();
+
+    await expect(authenticatedPage.getByTestId('toast-message')).toHaveText('Notas restauradas com sucesso.');
+    await expect(notesPage.items).toHaveCount(1);
+    await expect(notesPage.items.first().getByTestId('profile-note-text')).toHaveText('Nota salva no aparelho');
+  });
+
+  test('UC-PROF-16 — restores a .txt backup shared from mobile Chromium (same JSON payload)', async ({
+    authenticatedPage,
+  }) => {
+    const notesPage = new ProfileNotesPage(authenticatedPage);
+    await notesPage.goto();
+    await expect(notesPage.empty).toBeVisible();
+
+    await expect(notesPage.fileInput).toHaveAttribute('accept', /\.txt/);
+    await expect(notesPage.fileInput).toHaveAttribute('accept', /application\/octet-stream/);
+
+    const now = new Date().toISOString();
+    const backup = {
+      kind: 'territory-notes',
+      version: 1,
+      exportedAt: now,
+      notes: [
+        { territoryId: 'seed-territory-1', text: 'Nota vinda de um backup .txt', createdAt: now, updatedAt: now },
+      ],
+    };
+    await notesPage.fileInput.setInputFiles({
+      name: 'ministry-maps-notas-2026-12-23.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+
+    await expect(authenticatedPage.getByTestId('notes-restore-dialog')).toBeVisible();
+    await authenticatedPage.getByTestId('notes-restore-confirm').click();
+
+    await expect(authenticatedPage.getByTestId('toast-message')).toHaveText('Notas restauradas com sucesso.');
+    await expect(notesPage.items).toHaveCount(1);
+    await expect(notesPage.items.first().getByTestId('profile-note-text')).toHaveText('Nota vinda de um backup .txt');
   });
 
   test('UC-PROF-16 — confirming restore replaces the notebook and refreshes the listed Personal Notes', async ({
