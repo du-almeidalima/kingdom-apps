@@ -1,5 +1,8 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { ProfilePage } from '../page-objects/profile.page';
+import { TerritoriesPage } from '../page-objects/territories.page';
+import { TerritoryManageDialogPage } from '../page-objects/territory-manage-dialog.page';
 
 test.describe('Theme & Appearance Settings', () => {
   test.use({ role: 'admin' });
@@ -84,5 +87,56 @@ test.describe('Theme & Appearance Settings', () => {
     await expect(secondPage.locator('html')).toHaveAttribute('data-resolved-theme', 'dark');
 
     await secondPage.close();
+  });
+
+  test('TS-E06: should apply theme --kui-color-focus ring to input, textarea and select on focus', async ({
+    authenticatedPage: page,
+  }) => {
+    const expectFocusRing = (control: Locator, color: string) =>
+      expect(async () => {
+        // CDK moves initial focus on open and border-color transitions over 0.2s; retry past both.
+        await control.focus();
+        await expect(control).toBeFocused();
+        expect(
+          await control.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return {
+              outlineColor: cs.outlineColor,
+              outlineStyle: cs.outlineStyle,
+              outlineWidth: cs.outlineWidth,
+              borderColor: cs.borderColor,
+            };
+          }),
+        ).toEqual({
+          outlineColor: color,
+          outlineStyle: 'solid',
+          outlineWidth: '2px',
+          borderColor: color,
+        });
+      }).toPass();
+
+    const territoriesPage = new TerritoriesPage(page);
+    await territoriesPage.goto();
+    await page.evaluate(() => localStorage.setItem('ministry-maps.theme-preference', 'dark'));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-resolved-theme', 'dark');
+
+    await territoriesPage.addButton.click();
+    const dialog = new TerritoryManageDialogPage(page);
+    await expect(dialog.dialog).toBeVisible();
+
+    const controls = [dialog.addressInput, dialog.dialog.locator('textarea[lib-input]'), dialog.citySelect];
+    for (const control of controls) {
+      await expectFocusRing(control, 'rgb(34, 197, 94)'); // dark --kui-color-focus (#22c55e)
+    }
+
+    await dialog.cancel();
+    await page.evaluate(() => localStorage.setItem('ministry-maps.theme-preference', 'light'));
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-resolved-theme', 'light');
+
+    await territoriesPage.addButton.click();
+    await expect(dialog.dialog).toBeVisible();
+    await expectFocusRing(dialog.addressInput, 'rgb(7, 171, 59)'); // light --kui-color-focus (#07ab3b)
   });
 });

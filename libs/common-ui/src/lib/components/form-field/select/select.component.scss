@@ -1,5 +1,7 @@
 @use '../../../styles/components/form-control';
 
-:host {
-  @extend .form-control;
+@layer kui.components {
+  :host {
+    @include form-control.form-control;
+  }
 }

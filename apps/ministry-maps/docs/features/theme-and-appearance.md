@@ -133,6 +133,10 @@ Injected anywhere via `inject(ThemeService)`:
 
 ## 8. Generic Form & Button Components (`@kingdom-apps/common-ui`)
 
+- **Text & select form controls (`input[lib-input]`, `textarea[lib-input]`, `select[lib-select]`):**
+  - Styles come from `@mixin form-control` in `libs/common-ui/src/lib/styles/components/_form-control.scss` (also exposed as the global `.form-control` class inside `@layer kui.components`). Components `@include` the mixin inside `@layer kui.components` on `:host` rather than `@extend .form-control` — Sass `@extend` never merges `:host` into `.form-control:focus`/`::placeholder`/`:disabled`.
+  - Focused controls get `outline: 2px solid var(--kui-color-focus)` with `outline-offset: 1px` and matching `border-color`: `#07AB3B` in light mode and `#22C55E` in dark mode. `transition` lists only `background-color`, `border-color` and `color` — `outline` is deliberately excluded so focus renders the ring immediately instead of interpolating from the browser's dark UA default outline.
+
 - **`RadioGroupComponent` (`lib-radio-group`):**
 
   - Location: `libs/common-ui/src/lib/components/form-field/radio-group/`
